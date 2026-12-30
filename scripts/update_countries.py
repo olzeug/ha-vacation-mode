@@ -80,83 +80,32 @@ PARENT = {
 # Countries whose first listed currency is withdrawn or not the one travellers use.
 CURRENCY = {
     "CK": "NZD",  # the Cook Islands dollar is not traded
-    "CU": "CUP",  # CUC was withdrawn in 2021
     "EH": "MAD",
     "PS": "ILS",
     "ZW": "USD",
 }
 
-# Hand reviewed emergency numbers as general, police, ambulance, fire.  Both
-# online sources have gaps and errors, so reviewed entries are never overwritten;
-# everything not listed here comes from the sources.
-# fmt: off
+# Minimal overrides where the upstream sources are wrong or incomplete.
+# Everything else comes straight from emergencynumberapi.com / Wikipedia.
 EMERGENCY = {
-    "AE": ("999", "999", "998", "997"), "AL": ("112", "129", "127", "128"),
-    "AR": ("911", "911", "107", "100"), "AT": ("112", "133", "144", "122"),
-    "AU": ("000", "000", "000", "000"), "BA": ("112", "122", "124", "123"),
-    "BE": ("112", "101", "112", "112"), "BG": ("112", "112", "112", "112"),
-    "BR": ("190", "190", "192", "193"), "CA": ("911", "911", "911", "911"),
-    "CH": ("112", "117", "144", "118"), "CL": ("133", "133", "131", "132"),
-    "CN": ("110", "110", "120", "119"), "CO": ("123", "123", "125", "119"),
-    "CR": ("911", "911", "911", "911"), "CU": ("106", "106", "104", "105"),
-    "CY": ("112", "199", "199", "199"), "CZ": ("112", "158", "155", "150"),
-    "DE": ("112", "110", "112", "112"), "DK": ("112", "114", "112", "112"),
-    "DO": ("911", "911", "911", "911"), "EE": ("112", "112", "112", "112"),
-    "EG": ("122", "122", "123", "180"), "ES": ("112", "091", "061", "080"),
-    "FI": ("112", "112", "112", "112"), "FJ": ("911", "917", "911", "910"),
-    "FR": ("112", "17", "15", "18"), "GB": ("999", "999", "999", "999"),
-    "GE": ("112", "112", "112", "112"), "GR": ("112", "100", "166", "199"),
-    "HK": ("999", "999", "999", "999"), "HR": ("112", "192", "194", "193"),
-    "HU": ("112", "107", "104", "105"), "ID": ("112", "110", "118", "113"),
-    "IE": ("112", "999", "999", "999"), "IL": ("100", "100", "101", "102"),
-    "IN": ("112", "100", "102", "101"), "IS": ("112", "112", "112", "112"),
-    "IT": ("112", "113", "118", "115"), "JM": ("119", "119", "110", "110"),
-    "JP": ("110", "110", "119", "119"), "KE": ("999", "999", "999", "999"),
-    "KR": ("112", "112", "119", "119"), "LK": ("119", "119", "1990", "110"),
-    "LT": ("112", "112", "112", "112"), "LU": ("112", "113", "112", "112"),
-    "LV": ("112", "110", "113", "112"), "MA": ("190", "190", "150", "150"),
-    "ME": ("112", "122", "124", "123"), "MK": ("112", "192", "194", "193"),
-    "MT": ("112", "112", "112", "112"), "MU": ("999", "999", "114", "115"),
-    "MV": ("119", "119", "102", "118"), "MX": ("911", "911", "911", "911"),
-    "MY": ("999", "999", "999", "994"), "NA": ("10111", "10111", "2032276", "2032270"),
-    "NL": ("112", "112", "112", "112"), "NO": ("112", "112", "113", "110"),
-    "NP": ("100", "100", "102", "101"), "NZ": ("111", "111", "111", "111"),
-    "PE": ("105", "105", "106", "116"), "PH": ("911", "911", "911", "911"),
-    "PL": ("112", "997", "999", "998"), "PT": ("112", "112", "112", "112"),
-    "QA": ("999", "999", "999", "999"), "RO": ("112", "112", "112", "112"),
-    "RS": ("112", "192", "194", "193"), "RU": ("112", "102", "103", "101"),
-    "SA": ("911", "999", "997", "998"), "SC": ("999", "999", "151", "999"),
-    "SE": ("112", "114 14", "112", "112"), "SG": ("999", "999", "995", "995"),
-    "SI": ("112", "113", "112", "112"), "SK": ("112", "158", "155", "150"),
-    "TH": ("191", "191", "1669", "199"), "TN": ("197", "197", "190", "198"),
-    "TR": ("112", "155", "112", "110"), "TW": ("110", "110", "119", "119"),
-    "TZ": ("112", "112", "114", "114"), "UA": ("112", "102", "103", "101"),
-    "US": ("911", "911", "911", "911"), "VN": ("113", "113", "115", "114"),
-    "ZA": ("112", "10111", "10177", "10177"),
+    "CW": ("911", "911", "912", "911"),  # API had a bogus landline "444444"
+    "LK": ("119", "119", "1990", "110"),  # Wikipedia misses Suwa Seriya (1990)
+    "NA": ("10111", "10111", "10177", "998"),  # Wikipedia omits ambulance & fire
 }
-# fmt: on
 
-# Hand reviewed tap water ratings; they win over the World Bank heuristic below
-# because "safely managed" is a supply statistic, not travel advice.
+# Minimal tap water overrides: only countries with no World Bank data and a
+# non-default rating, or where the World Bank supply share disagrees with
+# common travel advice.
 # fmt: off
 TAP_WATER = {
-    "AE": "caution", "AL": "unsafe", "AR": "caution", "AT": "safe", "AU": "safe",
-    "BA": "caution", "BE": "safe", "BG": "caution", "BR": "unsafe", "CA": "safe",
-    "CH": "safe", "CL": "safe", "CN": "unsafe", "CO": "caution", "CR": "caution",
-    "CU": "unsafe", "CY": "caution", "CZ": "safe", "DE": "safe", "DK": "safe",
-    "DO": "unsafe", "EE": "safe", "EG": "unsafe", "ES": "safe", "FI": "safe",
-    "FJ": "caution", "FR": "safe", "GB": "safe", "GE": "caution", "GR": "caution",
-    "HK": "safe", "HR": "safe", "HU": "safe", "ID": "unsafe", "IE": "safe",
-    "IL": "safe", "IN": "unsafe", "IS": "safe", "IT": "safe", "JM": "caution",
-    "JP": "safe", "KE": "unsafe", "KR": "safe", "LK": "unsafe", "LT": "safe",
-    "LU": "safe", "LV": "safe", "MA": "unsafe", "ME": "caution", "MK": "caution",
-    "MT": "safe", "MU": "caution", "MV": "unsafe", "MX": "unsafe", "MY": "caution",
-    "NA": "caution", "NL": "safe", "NO": "safe", "NP": "unsafe", "NZ": "safe",
-    "PE": "unsafe", "PH": "unsafe", "PL": "safe", "PT": "safe", "QA": "safe",
-    "RO": "caution", "RS": "caution", "RU": "unsafe", "SA": "caution", "SC": "caution",
-    "SE": "safe", "SG": "safe", "SI": "safe", "SK": "safe", "TH": "unsafe",
-    "TN": "unsafe", "TR": "unsafe", "TW": "caution", "TZ": "unsafe", "UA": "unsafe",
-    "US": "safe", "VN": "unsafe", "ZA": "caution",
+    # Differ from World Bank SH.H2O.SMDW.ZS
+    "AE": "caution", "BG": "caution", "BR": "unsafe", "CO": "caution",
+    "CY": "caution", "FJ": "caution", "GE": "caution", "GR": "caution",
+    "HR": "safe", "PL": "safe", "RS": "caution", "SC": "caution",
+    "UA": "unsafe", "ZA": "caution",
+    # No World Bank data and not the default "caution"
+    "AU": "safe", "CN": "unsafe", "CU": "unsafe", "KE": "unsafe",
+    "MV": "unsafe", "TH": "unsafe", "TR": "unsafe",
 }
 # fmt: on
 
@@ -239,8 +188,8 @@ def resolve(name: str, by_name: dict[str, str]) -> str | None:
 
 def split_cell(cell: str) -> tuple[int, str]:
     """Split a table cell into its column span and its content."""
-    if re.match(r"[^|]*=[^|]*\|", cell):
-        attrs, _, cell = cell.rpartition("|")
+    if re.match(r"[^|\[{]*=[^|\[{]*\|", cell):
+        attrs, _, cell = cell.partition("|")
     else:
         attrs = ""
     span = re.search(r"colspan\s*=\s*\"?(\d)", attrs)
@@ -282,8 +231,14 @@ def parse_emergency_wiki(
         for cell in cells:
             span, body = split_cell(cell)
             bold = re.search(r"'''(.+?)'''", body)
-            # A cell may list alternatives ("997, 112"); keep only the first one.
-            first = re.split(r"[,;/]|\bor\b", bold.group(1))[0] if bold else ""
+            # Strip wiki link targets ("[[target|label]]" -> "label") before
+            # taking the first alternative from lists like "997, 112".
+            cleaned = (
+                re.sub(r"\[\[[^|\]]*\|([^\]]+)\]\]", r"\1", bold.group(1))
+                if bold
+                else ""
+            )
+            first = re.split(r"[,;/]|\bor\b", cleaned)[0]
             digits = re.sub(r"[^\d\s]", "", first)
             values += [re.sub(r"\s+", "", digits)] * span
         values = (values + ["", "", ""])[:3]
@@ -405,13 +360,24 @@ def main() -> int:
     water = parse_water(fetch(URL_WATER))
 
     by_name: dict[str, str] = {}
+    # Populate in priority order so English names win over foreign translations
+    # (e.g. Dutch "Guyana" for French Guiana must not shadow Guyana).
     for country in countries:
-        names = {country["name"]["common"], country["name"]["official"]}
-        names |= set(country.get("altSpellings", []))
+        for name in (country["name"]["common"], country["name"]["official"]):
+            if name:
+                by_name.setdefault(norm(name), country["cca2"])
+    for country in countries:
+        for name in country.get("altSpellings", []):
+            if name:
+                by_name.setdefault(norm(name), country["cca2"])
+    for country in countries:
         for translation in country.get("translations", {}).values():
-            names |= {translation.get("common", ""), translation.get("official", "")}
-        for name in filter(None, names):
-            by_name.setdefault(norm(name), country["cca2"])
+            for name in (
+                translation.get("common", ""),
+                translation.get("official", ""),
+            ):
+                if name:
+                    by_name.setdefault(norm(name), country["cca2"])
 
     emergency = parse_emergency(
         parse_emergency_wiki(emergency_wiki, by_name), emergency_api

@@ -80,7 +80,7 @@
   currency: XCD
   emergency: {general: "911", police: "911", ambulance: "911", fire: "911"}
   plugs: [A, B]
-  voltage: 110
+  voltage: 120
   frequency: 60
   tap_water: caution
 
@@ -134,7 +134,7 @@
   iso3: ASM
   currency: USD
   emergency: {general: "911", police: "911", ambulance: "911", fire: "911"}
-  plugs: [A, B, I]
+  plugs: [A, B]
   voltage: 120
   frequency: 60
   tap_water: caution
@@ -301,7 +301,7 @@
   emergency: {general: "17", police: "17", ambulance: "17", fire: "18"}
   plugs: [C, E]
   voltage: 230
-  frequency: 50
+  frequency: 60
   tap_water: caution
 
 "BM":
@@ -343,7 +343,7 @@
   iso3: BES
   currency: USD
   emergency: {general: "911", police: "911", ambulance: "911", fire: "911"}
-  plugs: [A, B]
+  plugs: [A, B, C, F]
   voltage: 127
   frequency: 50
   tap_water: caution
@@ -583,8 +583,8 @@
   name_en: "Curaçao"
   name_de: "Curaçao"
   iso3: CUW
-  currency: ANG
-  emergency: {general: "444444", police: "444444", ambulance: "112", fire: "114"}
+  currency: XCG
+  emergency: {general: "911", police: "911", ambulance: "912", fire: "911"}
   plugs: [A, B, F]
   voltage: 127
   frequency: 50
@@ -608,7 +608,7 @@
   currency: EUR
   emergency: {general: "112", police: "199", ambulance: "199", fire: "199"}
   plugs: [G]
-  voltage: 240
+  voltage: 230
   frequency: 50
   tap_water: caution
 
@@ -650,7 +650,7 @@
   name_de: "Dänemark"
   iso3: DNK
   currency: DKK
-  emergency: {general: "112", police: "114", ambulance: "112", fire: "112"}
+  emergency: {general: "112", police: "112", ambulance: "112", fire: "112"}
   plugs: [C, E, F, K]
   voltage: 230
   frequency: 50
@@ -799,6 +799,17 @@
   frequency: 50
   tap_water: caution
 
+"FM":
+  name_en: "Micronesia"
+  name_de: "Mikronesien"
+  iso3: FSM
+  currency: USD
+  emergency: {general: "911", police: "911", ambulance: "911", fire: "911"}
+  plugs: [A, B]
+  voltage: 120
+  frequency: 60
+  tap_water: caution
+
 "FO":
   name_en: "Faroe Islands"
   name_de: "Färöer-Inseln"
@@ -871,9 +882,9 @@
   iso3: GUF
   currency: EUR
   emergency: {general: "112", police: "17", ambulance: "15", fire: "18"}
-  plugs: [A, B, D, G]
-  voltage: 240
-  frequency: 60
+  plugs: [C, E]
+  voltage: 230
+  frequency: 50
   tap_water: caution
 
 "GG":
@@ -979,7 +990,7 @@
   name_en: "South Georgia"
   name_de: "Südgeorgien und die Südlichen Sandwichinseln"
   iso3: SGS
-  currency: SHP
+  currency: GBP
   emergency: {general: "999", police: "999", ambulance: "999", fire: "999"}
   plugs: []
   tap_water: caution
@@ -1002,7 +1013,7 @@
   currency: USD
   emergency: {general: "911", police: "911", ambulance: "911", fire: "911"}
   plugs: [A, B]
-  voltage: 110
+  voltage: 120
   frequency: 60
   tap_water: caution
 
@@ -1023,7 +1034,9 @@
   iso3: GUY
   currency: GYD
   emergency: {general: "999", police: "999", ambulance: "999", fire: "999"}
-  plugs: []
+  plugs: [A, B, D, G]
+  voltage: 120
+  frequency: 60
   tap_water: unsafe
 
 "HK":
@@ -1273,7 +1286,7 @@
   currency: AUD
   emergency: {general: "992", police: "992", ambulance: "994", fire: "993"}
   plugs: [I]
-  voltage: 230
+  voltage: 240
   frequency: 50
   tap_water: unsafe
 
@@ -1307,7 +1320,7 @@
   emergency: {general: "110", police: "110", ambulance: "110", fire: "110"}
   plugs: [C, F]
   voltage: 220
-  frequency: 50
+  frequency: 60
   tap_water: unsafe
 
 "KR":
@@ -1416,8 +1429,8 @@
   currency: LRD
   emergency: {general: "911", police: "911", ambulance: "911", fire: "911"}
   plugs: [A, B]
-  voltage: 120
-  frequency: 60
+  voltage: 230
+  frequency: 50
   tap_water: caution
 
 "LS":
@@ -1526,7 +1539,7 @@
   currency: EUR
   emergency: {general: "17", police: "17", ambulance: "15", fire: "18"}
   plugs: [C, E]
-  voltage: 220
+  voltage: 230
   frequency: 60
   tap_water: safe
 
@@ -1547,7 +1560,9 @@
   iso3: MHL
   currency: USD
   emergency: {general: "911", police: "911", ambulance: "911", fire: "911"}
-  plugs: []
+  plugs: [A, B]
+  voltage: 120
+  frequency: 60
   tap_water: caution
 
 "MK":
@@ -1568,7 +1583,7 @@
   currency: XOF
   emergency: {general: "18", police: "18", ambulance: "15", fire: "17"}
   plugs: [C, E]
-  voltage: 220
+  voltage: 230
   frequency: 50
   tap_water: caution
 
@@ -1623,7 +1638,7 @@
   currency: EUR
   emergency: {general: "17", police: "17", ambulance: "15", fire: "18"}
   plugs: [C, E]
-  voltage: 220
+  voltage: 230
   frequency: 50
   tap_water: caution
 
@@ -1731,7 +1746,7 @@
   name_de: "Namibia"
   iso3: NAM
   currency: NAD
-  emergency: {general: "10111", police: "10111", ambulance: "2032276", fire: "2032270"}
+  emergency: {general: "10111", police: "10111", ambulance: "10177", fire: "998"}
   plugs: [D, M]
   voltage: 220
   frequency: 50
@@ -1876,7 +1891,7 @@
   currency: PAB
   emergency: {general: "911", police: "104", ambulance: "911", fire: "103"}
   plugs: [A, B]
-  voltage: 110
+  voltage: 120
   frequency: 60
   tap_water: caution
 
@@ -1899,7 +1914,7 @@
   emergency: {general: "17", police: "17", ambulance: "15", fire: "18"}
   plugs: [A, B, C, E, F]
   voltage: 110
-  frequency: 60
+  frequency: 50
   tap_water: caution
 
 "PG":
@@ -2041,7 +2056,7 @@
   currency: EUR
   emergency: {general: "17", police: "17", ambulance: "112", fire: "18"}
   plugs: [C, E]
-  voltage: 220
+  voltage: 230
   frequency: 50
   tap_water: caution
 
@@ -2138,7 +2153,7 @@
   name_de: "Schweden"
   iso3: SWE
   currency: SEK
-  emergency: {general: "112", police: "114 14", ambulance: "112", fire: "112"}
+  emergency: {general: "112", police: "112", ambulance: "112", fire: "112"}
   plugs: [C, F]
   voltage: 230
   frequency: 50
@@ -2260,7 +2275,9 @@
   iso3: SSD
   currency: SSP
   emergency: {general: "999", police: "999", ambulance: "999", fire: "999"}
-  plugs: []
+  plugs: [C, D, G]
+  voltage: 230
+  frequency: 50
   tap_water: caution
 
 "ST":
@@ -2289,10 +2306,10 @@
   name_en: "Sint Maarten"
   name_de: "Sint Maarten"
   iso3: SXM
-  currency: ANG
+  currency: XCG
   emergency: {general: "911", police: "911", ambulance: "912", fire: "919"}
   plugs: [A, B]
-  voltage: 120
+  voltage: 127
   frequency: 60
   tap_water: caution
 
@@ -2324,9 +2341,9 @@
   iso3: TCA
   currency: USD
   emergency: {general: "999", police: "911", ambulance: "911", fire: "911"}
-  plugs: [D, G, M]
-  voltage: 230
-  frequency: 50
+  plugs: [A, B]
+  voltage: 120
+  frequency: 60
   tap_water: unsafe
 
 "TD":
@@ -2424,7 +2441,7 @@
   currency: TOP
   emergency: {general: "911", police: "911", ambulance: "911", fire: "911"}
   plugs: [I]
-  voltage: 230
+  voltage: 240
   frequency: 50
   tap_water: unsafe
 
@@ -2433,7 +2450,7 @@
   name_de: "Türkei"
   iso3: TUR
   currency: TRY
-  emergency: {general: "112", police: "155", ambulance: "112", fire: "110"}
+  emergency: {general: "112", police: "112", ambulance: "112", fire: "112"}
   plugs: [C, F]
   voltage: 230
   frequency: 50
@@ -2477,7 +2494,7 @@
   name_de: "Tansania"
   iso3: TZA
   currency: TZS
-  emergency: {general: "112", police: "112", ambulance: "114", fire: "114"}
+  emergency: {general: "112", police: "112", ambulance: "115", fire: "114"}
   plugs: [D, G]
   voltage: 230
   frequency: 50
@@ -2578,7 +2595,7 @@
   currency: USD
   emergency: {general: "999", police: "911", ambulance: "911", fire: "911"}
   plugs: [A, B]
-  voltage: 110
+  voltage: 120
   frequency: 60
   tap_water: caution
 
@@ -2589,7 +2606,7 @@
   currency: USD
   emergency: {general: "911", police: "911", ambulance: "911", fire: "911"}
   plugs: [A, B]
-  voltage: 110
+  voltage: 120
   frequency: 60
   tap_water: safe
 
@@ -2655,7 +2672,7 @@
   currency: YER
   emergency: {general: "194", police: "194", ambulance: "191", fire: "191"}
   plugs: [A, D, G]
-  voltage: 240
+  voltage: 230
   frequency: 50
   tap_water: caution
 
