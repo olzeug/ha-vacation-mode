@@ -9,6 +9,7 @@ import logging
 import re
 import time
 from typing import Any
+import unicodedata
 from weakref import WeakKeyDictionary
 
 import aiohttp
@@ -21,10 +22,12 @@ from .const import (
     ADVISORY_PARTIAL,
     ADVISORY_SITUATION,
     ADVISORY_WARNING,
+    DEFAULT_TRAVEL_ADVICE_SOURCE,
     EARTHQUAKE_DAYS,
     EARTHQUAKE_MIN_MAGNITUDE,
     EARTHQUAKE_RADIUS_KM,
     REQUEST_TIMEOUT,
+    TRAVEL_ADVICE_SOURCE_UK,
 )
 from .models import (
     CurrencyInfo,
@@ -47,7 +50,25 @@ NAGER_URL = "https://date.nager.at/api/v3/PublicHolidays"
 EXCHANGE_RATE_URL = "https://open.er-api.com/v6/latest"
 TRAVEL_ADVICE_URL = "https://www.auswaertiges-amt.de/opendata/travelwarning"
 TRAVEL_ADVICE_PAGE_URL = "https://www.auswaertiges-amt.de/de/ReiseUndSicherheit"
+UK_FCDO_API_URL = "https://www.gov.uk/api/content/foreign-travel-advice"
+UK_FCDO_PAGE_URL = "https://www.gov.uk/foreign-travel-advice"
 USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
+
+# Country codes whose English name in countries.yaml differs from the GOV.UK slug.
+_FCDO_SLUGS: dict[str, str] = {
+    "BS": "the-bahamas",
+    "CD": "democratic-republic-of-the-congo",
+    "CI": "cote-d-ivoire",
+    "GM": "the-gambia",
+    "KN": "st-kitts-and-nevis",
+    "LC": "st-lucia",
+    "MM": "myanmar",
+    "MO": "macao",
+    "ST": "sao-tome-and-principe",
+    "TR": "turkey",
+    "US": "usa",
+    "VC": "st-vincent-and-the-grenadines",
+}
 
 
 DEFAULT_USER_AGENT = "ha-vacation-mode (+https://github.com/olzeug/ha-vacation-mode)"
@@ -504,7 +525,110 @@ async def _async_advisory_details(
     )
 
 
-async def async_get_travel_advice(
+def _fcdo_slug(country_code: str, country_name: str | None) -> str | None:
+    """Resolve the GOV.UK travel advice slug for a country."""
+    if slug := _FCDO_SLUGS.get(country_code.upper()):
+        return slug
+    if not country_name:
+        return None
+    ascii_name = (
+        unicodedata.normalize("NFKD", country_name)
+        .encode("ascii", "ignore")
+        .decode("ascii")
+    )
+    return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-") or None
+
+
+def _fcdo_advisory_level(alert_status: Any) -> str:
+    """Derive a single advisory level from the UK FCDO alert_status list."""
+    if not isinstance(alert_status, list):
+        return ADVISORY_NONE
+    statuses = {str(item) for item in alert_status}
+    if statuses & {
+        "avoid_all_travel_to_whole_country",
+        "avoid_all_but_essential_travel_to_whole_country",
+    }:
+        return ADVISORY_WARNING
+    if statuses & {
+        "avoid_all_travel_to_parts",
+        "avoid_all_but_essential_travel_to_parts",
+    }:
+        return ADVISORY_PARTIAL
+    return ADVISORY_NONE
+
+
+async def _async_travel_advice_uk(
+    session: ClientSession, country_code: str, country_name: str | None
+) -> TravelAdvisory | None:
+    """Fetch the UK FCDO travel advisory for a country."""
+    code = country_code.upper()
+    if code == "GB":
+        return TravelAdvisory(
+            level=ADVISORY_NONE,
+            title=None,
+            country_name="United Kingdom",
+            summary=None,
+            last_changes=None,
+            last_modified=None,
+            url=None,
+        )
+
+    slug = _fcdo_slug(code, country_name)
+    if not slug:
+        _LOGGER.debug("No UK FCDO slug for %s", code)
+        return None
+
+    url = f"{UK_FCDO_API_URL}/{slug}"
+    try:
+        async with session.get(
+            url, timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT)
+        ) as response:
+            if response.status == 404:
+                _LOGGER.debug("No UK FCDO travel advice entry for %s (%s)", code, slug)
+                return None
+            if response.status != 200:
+                raise VacationModeApiError(f"{url} returned HTTP {response.status}")
+            payload = await response.json(content_type=None)
+    except TimeoutError as err:
+        raise VacationModeApiError(f"{url} timed out") from err
+    except aiohttp.ClientError as err:
+        raise VacationModeApiError(f"{url} failed: {err}") from err
+    except ValueError as err:
+        raise VacationModeApiError(f"{url} returned invalid JSON: {err}") from err
+
+    details = payload.get("details") if isinstance(payload, dict) else None
+    if not isinstance(details, dict):
+        raise VacationModeApiError("UK FCDO API returned an unexpected payload")
+
+    country = details.get("country")
+    resolved_name = (
+        country.get("name") if isinstance(country, dict) else None
+    ) or country_name
+    updated = payload.get("public_updated_at") or details.get("updated_at")
+    last_modified = (
+        dt_util.parse_datetime(updated) if isinstance(updated, str) else None
+    )
+    base_path = payload.get("base_path")
+    page_url = (
+        f"https://www.gov.uk{base_path}"
+        if isinstance(base_path, str) and base_path.startswith("/")
+        else f"{UK_FCDO_PAGE_URL}/{slug}"
+    )
+
+    return TravelAdvisory(
+        level=_fcdo_advisory_level(details.get("alert_status")),
+        title=payload.get("title"),
+        country_name=resolved_name,
+        summary=_plain_text(payload.get("description"), ADVISORY_SUMMARY_LENGTH),
+        last_changes=_plain_text(
+            details.get("change_description"), ADVISORY_CHANGES_LENGTH
+        ),
+        last_modified=last_modified,
+        url=page_url,
+    )
+
+
+async def _async_travel_advice_de(
     session: ClientSession, country_code: str, iso3: str | None
 ) -> TravelAdvisory | None:
     """Fetch the German Federal Foreign Office advisory for a country.
@@ -564,6 +688,20 @@ async def async_get_travel_advice(
 
     _LOGGER.debug("No travel advice entry for %s", country_code)
     return None
+
+
+async def async_get_travel_advice(
+    session: ClientSession,
+    country_code: str,
+    iso3: str | None,
+    *,
+    source: str = DEFAULT_TRAVEL_ADVICE_SOURCE,
+    country_name: str | None = None,
+) -> TravelAdvisory | None:
+    """Fetch a travel advisory from the configured provider."""
+    if source == TRAVEL_ADVICE_SOURCE_UK:
+        return await _async_travel_advice_uk(session, country_code, country_name)
+    return await _async_travel_advice_de(session, country_code, iso3)
 
 
 async def async_get_earthquakes(

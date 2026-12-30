@@ -13,10 +13,14 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.vacation_mode.api import UK_FCDO_API_URL
 from custom_components.vacation_mode.const import (
     ADVISORY_NONE,
+    ADVISORY_PARTIAL,
     ADVISORY_SITUATION,
+    CONF_TRAVEL_ADVICE_SOURCE,
     LOCATION_CHANGE_THRESHOLD_M,
+    TRAVEL_ADVICE_SOURCE_UK,
     TTL_TRAVEL_ADVICE,
 )
 
@@ -508,6 +512,122 @@ async def test_missing_advisory_entry_is_not_a_source_error(
         hass.states.get("sensor.vacation_mode_traveller_travel_advisory").state
         == "unavailable"
     )
+    assert not any(
+        record.levelno == logging.WARNING and "advisory" in record.message
+        for record in caplog.records
+    )
+
+
+async def test_uk_fcdo_advisory_source(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+) -> None:
+    """When UK FCDO is selected, fetch and normalize the GOV.UK payload."""
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry,
+        options={
+            **config_entry.options,
+            CONF_TRAVEL_ADVICE_SOURCE: TRAVEL_ADVICE_SOURCE_UK,
+        },
+    )
+    fcdo_payload = {
+        "title": "Thailand travel advice",
+        "base_path": "/foreign-travel-advice/thailand",
+        "public_updated_at": "2026-12-22T09:22:57+00:00",
+        "description": "FCDO travel advice for Thailand.",
+        "details": {
+            "alert_status": ["avoid_all_but_essential_travel_to_parts"],
+            "change_description": "Updated entry requirements.",
+            "country": {"name": "Thailand"},
+        },
+    }
+    with aioresponses() as mocked:
+        mocked.get(f"{UK_FCDO_API_URL}/thailand", payload=fcdo_payload, repeat=True)
+        register_sources(mocked)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    data = config_entry.runtime_data.data
+    assert "advisory" not in data.errors
+    assert data.advisory is not None
+    assert data.advisory.level == ADVISORY_PARTIAL
+    assert data.advisory.title == "Thailand travel advice"
+    assert data.advisory.country_name == "Thailand"
+    assert data.advisory.summary == "FCDO travel advice for Thailand."
+    assert data.advisory.last_changes == "Updated entry requirements."
+    assert data.advisory.url == "https://www.gov.uk/foreign-travel-advice/thailand"
+
+
+async def test_uk_fcdo_uk_reports_no_advisory_without_warning(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """United Kingdom has no UK FCDO foreign advisory and logs no warning."""
+    caplog.set_level(logging.WARNING, logger="custom_components.vacation_mode")
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry,
+        options={
+            **config_entry.options,
+            CONF_TRAVEL_ADVICE_SOURCE: TRAVEL_ADVICE_SOURCE_UK,
+        },
+    )
+    uk_place = {
+        **payloads.NOMINATIM,
+        "address": {
+            "city": "London",
+            "state": "England",
+            "country": "United Kingdom",
+            "country_code": "gb",
+        },
+        "display_name": "London, United Kingdom",
+    }
+    with aioresponses() as mocked:
+        mocked.get(URLS["geocode"], payload=uk_place, repeat=True)
+        register_sources(mocked)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    data = config_entry.runtime_data.data
+    assert "advisory" not in data.errors
+    assert data.advisory is not None
+    assert data.advisory.level == ADVISORY_NONE
+    assert data.advisory.country_name == "United Kingdom"
+    assert not any(
+        record.levelno == logging.WARNING and "advisory" in record.message
+        for record in caplog.records
+    )
+
+
+async def test_uk_fcdo_404_is_not_a_source_error(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A 404 from UK FCDO means no advisory page exists for that territory."""
+    caplog.set_level(logging.WARNING, logger="custom_components.vacation_mode")
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry,
+        options={
+            **config_entry.options,
+            CONF_TRAVEL_ADVICE_SOURCE: TRAVEL_ADVICE_SOURCE_UK,
+        },
+    )
+    with aioresponses() as mocked:
+        mocked.get(f"{UK_FCDO_API_URL}/thailand", status=404, repeat=True)
+        register_sources(mocked)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    data = config_entry.runtime_data.data
+    assert "advisory" not in data.errors
+    assert data.advisory is None
     assert not any(
         record.levelno == logging.WARNING and "advisory" in record.message
         for record in caplog.records

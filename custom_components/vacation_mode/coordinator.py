@@ -38,9 +38,11 @@ from .const import (
     CONF_HOME_CURRENCY,
     CONF_MODULES,
     CONF_PERSON_ENTITY,
+    CONF_TRAVEL_ADVICE_SOURCE,
     DEFAULT_HOME_CURRENCY,
     DEFAULT_MODULES,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_TRAVEL_ADVICE_SOURCE,
     DOMAIN,
     LOCATION_CHANGE_THRESHOLD_M,
     MODULE_AIR_QUALITY,
@@ -404,11 +406,25 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
             )
         if modules.get(MODULE_TRAVEL_ADVICE) and country_code:
             iso3 = data.country.iso3 if data.country else None
+            advisory_source = self._option(
+                CONF_TRAVEL_ADVICE_SOURCE, DEFAULT_TRAVEL_ADVICE_SOURCE
+            )
+            country_name = (
+                data.country.name_en
+                if data.country
+                else (data.place.country if data.place else None)
+            )
             tasks["advisory"] = self._async_source(
                 "advisory",
-                lambda: api.async_get_travel_advice(self._session, country_code, iso3),
+                lambda: api.async_get_travel_advice(
+                    self._session,
+                    country_code,
+                    iso3,
+                    source=advisory_source,
+                    country_name=country_name,
+                ),
                 errors,
-                cache_key=country_code,
+                cache_key=f"{advisory_source}:{country_code}",
                 ttl=TTL_TRAVEL_ADVICE,
             )
 
