@@ -39,7 +39,11 @@ def _targeted_entry_ids(hass: HomeAssistant, call: ServiceCall) -> set[str] | No
     entry_ids: set[str] = set()
     for device_id in devices:
         if (device := device_registry.async_get(device_id)) is not None:
-            entry_ids.update(device.config_entries)
+            if hasattr(device, "config_entry_id"):
+                if device.config_entry_id is not None:
+                    entry_ids.add(device.config_entry_id)
+            else:
+                entry_ids.update(device.config_entries)
     for entity_id in entities:
         entry = entity_registry.async_get(entity_id)
         if entry is not None and entry.config_entry_id is not None:

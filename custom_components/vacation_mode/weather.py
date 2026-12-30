@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.weather import (
     ATTR_CONDITION_CLEAR_NIGHT,
@@ -28,7 +28,12 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.typing import UndefinedType
+
+if TYPE_CHECKING:
+    try:
+        from homeassistant.helpers.typing import Undefined
+    except ImportError:
+        from homeassistant.helpers.typing import UndefinedType as Undefined
 
 from .const import MODULE_WEATHER
 from .coordinator import VacationModeConfigEntry, VacationModeCoordinator
@@ -122,7 +127,7 @@ class VacationModeWeather(VacationModeEntity, WeatherEntity):
         }
 
     @property
-    def name(self) -> str | UndefinedType | None:
+    def name(self) -> str | Undefined | None:
         """Return the translated name including the current destination.
 
         ``Entity.name`` memoises its result in the instance dict, which would

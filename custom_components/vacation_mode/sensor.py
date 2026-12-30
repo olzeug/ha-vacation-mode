@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -14,7 +14,6 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
-    CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
     UnitOfLength,
     UnitOfPrecipitationDepth,
     UnitOfTemperature,
@@ -23,8 +22,23 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_utc_time_change
-from homeassistant.helpers.typing import StateType, UndefinedType
+from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
+
+try:
+    from homeassistant.const import UnitOfDensity
+
+    MICROGRAMS_PER_CUBIC_METER = UnitOfDensity.MICROGRAMS_PER_CUBIC_METER
+except ImportError:
+    from homeassistant.const import (
+        CONCENTRATION_MICROGRAMS_PER_CUBIC_METER as MICROGRAMS_PER_CUBIC_METER,
+    )
+
+if TYPE_CHECKING:
+    try:
+        from homeassistant.helpers.typing import Undefined
+    except ImportError:
+        from homeassistant.helpers.typing import UndefinedType as Undefined
 
 from .const import (
     ADVISORY_LEVELS,
@@ -240,7 +254,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
         key="pm2_5",
         module=MODULE_AIR_QUALITY,
         device_class=SensorDeviceClass.PM25,
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=MICROGRAMS_PER_CUBIC_METER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
         value_fn=lambda data: _air(data, "pm2_5"),
@@ -250,7 +264,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
         key="pm10",
         module=MODULE_AIR_QUALITY,
         device_class=SensorDeviceClass.PM10,
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=MICROGRAMS_PER_CUBIC_METER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
         value_fn=lambda data: _air(data, "pm10"),
@@ -260,7 +274,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
         key="ozone",
         module=MODULE_AIR_QUALITY,
         device_class=SensorDeviceClass.OZONE,
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=MICROGRAMS_PER_CUBIC_METER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
         entity_registry_enabled_default=False,
@@ -271,7 +285,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
         key="nitrogen_dioxide",
         module=MODULE_AIR_QUALITY,
         device_class=SensorDeviceClass.NITROGEN_DIOXIDE,
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=MICROGRAMS_PER_CUBIC_METER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
         entity_registry_enabled_default=False,
@@ -515,7 +529,7 @@ class VacationModeLocalTimeSensor(VacationModeEntity, SensorEntity):
         }
 
     @property
-    def name(self) -> str | UndefinedType | None:
+    def name(self) -> str | Undefined | None:
         """Return the translated name including the current destination.
 
         ``Entity.name`` memoises its result in the instance dict, which would
