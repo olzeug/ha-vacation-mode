@@ -45,6 +45,9 @@ URLS = {
         r"^https://www\.auswaertiges-amt\.de/opendata/travelwarning.*"
     ),
     "earthquakes": re.compile(r"^https://earthquake\.usgs\.gov/fdsnws/event/1/query.*"),
+    "aurora": re.compile(
+        r"^https://services\.swpc\.noaa\.gov/json/planetary_k_index_1m\.json.*"
+    ),
 }
 
 RESPONSES = {
@@ -58,6 +61,7 @@ RESPONSES = {
     "advisory_article": payloads.TRAVEL_ADVICE_ARTICLE,
     "advisory": payloads.TRAVEL_ADVICE,
     "earthquakes": payloads.EARTHQUAKES,
+    "aurora": payloads.AURORA,
 }
 
 

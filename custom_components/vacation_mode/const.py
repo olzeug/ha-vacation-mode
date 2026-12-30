@@ -35,6 +35,7 @@ MODULE_HOLIDAYS: Final = "holidays"
 MODULE_CURRENCY: Final = "currency"
 MODULE_TRAVEL_ADVICE: Final = "travel_advice"
 MODULE_EARTHQUAKES: Final = "earthquakes"
+MODULE_AURORA: Final = "aurora"
 MODULE_COUNTRY_INFO: Final = "country_info"
 
 MODULES: Final = (
@@ -45,6 +46,7 @@ MODULES: Final = (
     MODULE_CURRENCY,
     MODULE_TRAVEL_ADVICE,
     MODULE_EARTHQUAKES,
+    MODULE_AURORA,
     MODULE_COUNTRY_INFO,
 )
 
@@ -72,8 +74,20 @@ TTL_HOLIDAYS: Final = timedelta(days=1)
 TTL_TRAVEL_ADVICE: Final = timedelta(hours=6)
 TTL_CURRENCY: Final = timedelta(hours=6)
 TTL_GEOCODE: Final = timedelta(days=7)
+TTL_AURORA: Final = timedelta(minutes=15)
 
 TAP_WATER_SAFE: Final = "safe"
+
+AURORA_CHANCE_NONE: Final = "none"
+AURORA_CHANCE_LOW: Final = "low"
+AURORA_CHANCE_MODERATE: Final = "moderate"
+AURORA_CHANCE_HIGH: Final = "high"
+AURORA_CHANCE_LEVELS: Final = (
+    AURORA_CHANCE_NONE,
+    AURORA_CHANCE_LOW,
+    AURORA_CHANCE_MODERATE,
+    AURORA_CHANCE_HIGH,
+)
 
 ADVISORY_NONE: Final = "none"
 ADVISORY_SITUATION: Final = "situation_notice"

@@ -45,6 +45,7 @@ class WeatherData:
     sunset: datetime | None
     utc_offset_seconds: int
     timezone: str | None
+    elevation: float | None = None
 
 
 @dataclass(slots=True)
@@ -111,12 +112,23 @@ class EarthquakeInfo:
 
 
 @dataclass(slots=True)
+class AuroraInfo:
+    """Current geomagnetic activity and aurora visibility estimate."""
+
+    kp_index: float
+    observed_at: datetime | None
+    min_latitude: float
+    chance: str
+
+
+@dataclass(slots=True)
 class VacationModeData:
     """Everything the coordinator hands to the entities."""
 
     latitude: float | None = None
     longitude: float | None = None
     distance_home: float | None = None
+    trip_start: datetime | None = None
     place: Place | None = None
     country: CountryInfo | None = None
     weather: WeatherData | None = None
@@ -129,4 +141,5 @@ class VacationModeData:
     currency: CurrencyInfo | None = None
     advisory: TravelAdvisory | None = None
     earthquakes: EarthquakeInfo | None = None
+    aurora: AuroraInfo | None = None
     errors: dict[str, str] = field(default_factory=dict)

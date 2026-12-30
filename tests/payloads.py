@@ -17,6 +17,7 @@ _DAYS = [f"2026-07-{day:02d}" for day in range(31, 32)] + [
 FORECAST: dict[str, Any] = {
     "latitude": 7.875,
     "longitude": 98.375,
+    "elevation": 18.0,
     "utc_offset_seconds": 25200,
     "timezone": "Asia/Bangkok",
     "timezone_abbreviation": "GMT+7",
@@ -34,6 +35,8 @@ FORECAST: dict[str, Any] = {
         "wind_direction_10m": 245,
         "wind_gusts_10m": 28.1,
         "uv_index": 7.35,
+        "snow_depth": 0.0,
+        "snowfall": 0.0,
     },
     "hourly": {
         "time": _HOURS,
@@ -64,6 +67,7 @@ FORECAST: dict[str, Any] = {
         "wind_speed_10m_max": [22.3, 18.1, 16.4, 25.9, 17.2, 15.8, 28.4],
         "wind_gusts_10m_max": [41.0, 33.5, 30.2, 48.6, 31.7, 29.5, 52.9],
         "wind_direction_10m_dominant": [245, 250, 238, 260, 242, 235, 265],
+        "snowfall_sum": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
     },
 }
 
@@ -100,6 +104,9 @@ MARINE: dict[str, Any] = {
         "wave_height": 1.24,
         "wave_period": 7.2,
         "wave_direction": 232,
+        "swell_wave_height": 0.85,
+        "swell_wave_period": 9.4,
+        "swell_wave_direction": 240,
     },
 }
 
@@ -236,3 +243,18 @@ EARTHQUAKES: dict[str, Any] = {
         },
     ],
 }
+
+AURORA: list[dict[str, Any]] = [
+    {
+        "time_tag": "2026-07-30T11:58:00",
+        "kp_index": 3,
+        "estimated_kp": 3.33,
+        "kp": "3P",
+    },
+    {
+        "time_tag": "2026-07-30T11:59:00",
+        "kp_index": 5,
+        "estimated_kp": 5.33,
+        "kp": "5P",
+    },
+]

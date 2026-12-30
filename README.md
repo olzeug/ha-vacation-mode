@@ -17,9 +17,10 @@
 
 **Vacation Mode** is a Home Assistant integration that follows a `person` or
 `device_tracker` entity and turns their current location into rich travel
-context: weather, air quality, sea conditions, public holidays, exchange
-rates, official travel advisories, earthquakes and country facts such as
-emergency numbers, plug types and tap water safety.
+context: weather, snow, elevation, air quality, sea conditions, aurora
+(northern lights), public holidays, exchange rates, official travel advisories,
+earthquakes and country facts such as emergency numbers, plug types and tap
+water safety.
 
 Every data source is free and requires **no API key or account**. The
 integration is fully translated into English and German.
@@ -119,19 +120,23 @@ and UV index are available as attributes on the `weather.*` entity.
 | --- | --- | --- |
 | `weather.*` (current + 7 day daily and hourly forecast) | Weather | Open-Meteo |
 | `sensor.*_maximum_temperature_today`, `_precipitation` | Weather | Open-Meteo |
+| `sensor.*_snow_depth` (`snowfall` and `snowfall_sum_today` in the attributes) | Weather | Open-Meteo |
+| `sensor.*_elevation` | Weather | Open-Meteo |
 | `sensor.*_sunrise`, `_sunset`, `_time_difference` | Weather | Open-Meteo |
 | `sensor.*_local_time` (`HH:MM` at the destination, updated every minute) | Weather | Open-Meteo |
 | `sensor.*_air_quality_index`, `_pm2_5`, `_pm10`, `_ozone`¹, `_nitrogen_dioxide`¹ | Air quality | Open-Meteo Air Quality |
 | `sensor.*_pollen` (highest of six pollen types, all in the attributes) | Air quality | Open-Meteo Air Quality |
-| `sensor.*_water_temperature`, `_wave_height` | Marine | Open-Meteo Marine |
+| `sensor.*_water_temperature`, `_wave_height` (wave & swell period/direction in the attributes) | Marine | Open-Meteo Marine |
 | `sensor.*_country` (city, region and coordinates in the attributes) | always on | Nominatim |
 | `sensor.*_distance_from_home` | always on | `zone.home`, no network access |
+| `sensor.*_trip_duration` (days away from home; persisted across restarts) | always on | local state, no network access |
 | `sensor.*_next_public_holiday` (date, days until in the attributes) | Holidays | Nager.Date |
 | `sensor.*_next_public_holiday_date` | Holidays | Nager.Date |
 | `binary_sensor.*_public_holiday_today` | Holidays | Nager.Date |
 | `sensor.*_exchange_rate` | Currency | ExchangeRate-API |
 | `sensor.*_travel_advisory`, `binary_sensor.*_travel_warning` (summary and link in the attributes)² | Travel advisory | Auswärtiges Amt / UK FCDO |
 | `sensor.*_earthquakes_7_days` (strongest event is `events[0]` in the attributes) | Earthquakes | USGS |
+| `sensor.*_aurora_kp_index`, `_aurora_chance` (`min_latitude`, `observed_at`, `cloud_cover` in the attributes) | Aurora | NOAA SWPC |
 | `sensor.*_emergency_number`, `_plug_type`, `binary_sensor.*_tap_water` | Country facts | bundled data file |
 
 ¹ Disabled by default, enable it in the entity settings if you need it.
@@ -193,6 +198,7 @@ what the 30 minute poll is for.
 | [Auswärtiges Amt](https://www.auswaertiges-amt.de/de/ReiseUndSicherheit/reise-und-sicherheitshinweise) | Travel advisories (German, default) | German Federal Foreign Office open data |
 | [UK FCDO](https://www.gov.uk/foreign-travel-advice) | Travel advisories (English, selectable) | Open Government Licence (GOV.UK Content API) |
 | [USGS](https://earthquake.usgs.gov/fdsnws/event/1/) | Earthquakes within 500 km, last 7 days | public domain |
+| [NOAA SWPC](https://www.swpc.noaa.gov/products/planetary-k-index) | Planetary K-index for aurora visibility estimate | public domain |
 
 `custom_components/vacation_mode/data/countries.yaml` bundles emergency
 numbers, plug types, mains voltage and a tap water rating for 244 countries

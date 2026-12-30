@@ -22,6 +22,10 @@ from .const import (
     ADVISORY_PARTIAL,
     ADVISORY_SITUATION,
     ADVISORY_WARNING,
+    AURORA_CHANCE_HIGH,
+    AURORA_CHANCE_LOW,
+    AURORA_CHANCE_MODERATE,
+    AURORA_CHANCE_NONE,
     DEFAULT_TRAVEL_ADVICE_SOURCE,
     EARTHQUAKE_DAYS,
     EARTHQUAKE_MIN_MAGNITUDE,
@@ -30,6 +34,7 @@ from .const import (
     TRAVEL_ADVICE_SOURCE_UK,
 )
 from .models import (
+    AuroraInfo,
     CurrencyInfo,
     Earthquake,
     EarthquakeInfo,
@@ -53,6 +58,7 @@ TRAVEL_ADVICE_PAGE_URL = "https://www.auswaertiges-amt.de/de/ReiseUndSicherheit"
 UK_FCDO_API_URL = "https://www.gov.uk/api/content/foreign-travel-advice"
 UK_FCDO_PAGE_URL = "https://www.gov.uk/foreign-travel-advice"
 USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
+AURORA_URL = "https://services.swpc.noaa.gov/json/planetary_k_index_1m.json"
 
 # Country codes whose English name in countries.yaml differs from the GOV.UK slug.
 _FCDO_SLUGS: dict[str, str] = {
@@ -86,7 +92,8 @@ CURRENT_FIELDS = (
     "wind_direction_10m",
     "wind_gusts_10m",
     "uv_index",
-    "is_day",
+    "snow_depth",
+    "snowfall",
 )
 HOURLY_FIELDS = (
     "temperature_2m",
@@ -115,6 +122,7 @@ DAILY_FIELDS = (
     "wind_speed_10m_max",
     "wind_gusts_10m_max",
     "wind_direction_10m_dominant",
+    "snowfall_sum",
 )
 AIR_QUALITY_FIELDS = (
     "european_aqi",
@@ -137,6 +145,9 @@ MARINE_FIELDS = (
     "wave_height",
     "wave_period",
     "wave_direction",
+    "swell_wave_height",
+    "swell_wave_period",
+    "swell_wave_direction",
 )
 
 # The advisory article is HTML. Every country page starts with the same
@@ -263,6 +274,7 @@ async def async_get_forecast(
                 payload, "daily", "wind_gusts_10m_max", index
             ),
             "wind_bearing": _at(payload, "daily", "wind_direction_10m_dominant", index),
+            "snowfall_sum": _at(payload, "daily", "snowfall_sum", index),
             "sunrise": _parse_local(_at(payload, "daily", "sunrise", index), tzinfo),
             "sunset": _parse_local(_at(payload, "daily", "sunset", index), tzinfo),
         }
@@ -294,6 +306,13 @@ async def async_get_forecast(
     ]
 
     first_day = daily[0] if daily else {}
+    raw_elevation = payload.get("elevation")
+    elevation = (
+        float(raw_elevation)
+        if isinstance(raw_elevation, (int, float))
+        and not isinstance(raw_elevation, bool)
+        else None
+    )
     return WeatherData(
         current=current,
         daily=daily,
@@ -302,6 +321,7 @@ async def async_get_forecast(
         sunset=first_day.get("sunset"),
         utc_offset_seconds=offset,
         timezone=payload.get("timezone"),
+        elevation=elevation,
     )
 
 
@@ -757,4 +777,57 @@ async def async_get_earthquakes(
         count=len(events),
         strongest=events[0] if events else None,
         events=events,
+    )
+
+
+def aurora_chance_for_location(kp_index: float, latitude: float) -> tuple[float, str]:
+    """Estimate the minimum visible latitude and chance for the given Kp index."""
+    min_latitude = round(max(40.0, 67.0 - 2.1 * kp_index), 1)
+    abs_lat = abs(latitude)
+    if abs_lat >= min_latitude + 4.0:
+        return min_latitude, AURORA_CHANCE_HIGH
+    if abs_lat >= min_latitude:
+        return min_latitude, AURORA_CHANCE_MODERATE
+    if abs_lat >= min_latitude - 4.0:
+        return min_latitude, AURORA_CHANCE_LOW
+    return min_latitude, AURORA_CHANCE_NONE
+
+
+async def async_get_aurora(session: ClientSession, latitude: float) -> AuroraInfo:
+    """Fetch the latest planetary K-index from NOAA SWPC."""
+    payload = await _fetch_json(session, AURORA_URL)
+    if not isinstance(payload, list) or not payload:
+        raise VacationModeApiError("NOAA SWPC returned an unexpected payload")
+
+    latest_entry: dict[str, Any] | None = None
+    raw_kp: float | int | None = None
+    for entry in reversed(payload):
+        if not isinstance(entry, dict):
+            continue
+        candidate = entry.get("estimated_kp")
+        if candidate is None:
+            candidate = entry.get("kp_index")
+        if isinstance(candidate, (int, float)) and not isinstance(candidate, bool):
+            latest_entry = entry
+            raw_kp = candidate
+            break
+
+    if latest_entry is None or raw_kp is None:
+        raise VacationModeApiError("NOAA SWPC response contained no Kp index")
+
+    kp_index = round(float(raw_kp), 2)
+    observed_at = None
+    if isinstance(time_tag := latest_entry.get("time_tag"), str):
+        try:
+            parsed = datetime.fromisoformat(time_tag.replace("Z", "+00:00"))
+            observed_at = parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+        except ValueError:
+            observed_at = None
+
+    min_latitude, chance = aurora_chance_for_location(kp_index, latitude)
+    return AuroraInfo(
+        kp_index=kp_index,
+        observed_at=observed_at,
+        min_latitude=min_latitude,
+        chance=chance,
     )

@@ -22,6 +22,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_utc_time_change
+from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
@@ -42,7 +43,9 @@ if TYPE_CHECKING:
 
 from .const import (
     ADVISORY_LEVELS,
+    AURORA_CHANCE_LEVELS,
     MODULE_AIR_QUALITY,
+    MODULE_AURORA,
     MODULE_COUNTRY_INFO,
     MODULE_CURRENCY,
     MODULE_EARTHQUAKES,
@@ -181,6 +184,48 @@ def _forecast_max(data: VacationModeData) -> float | None:
     return data.weather.daily[0].get("native_temperature")
 
 
+def _trip_duration_days(data: VacationModeData) -> int:
+    """Whole days the tracked person has been away from home."""
+    if data.trip_start is None:
+        return 0
+    return max(0, (dt_util.utcnow() - data.trip_start).days)
+
+
+def _trip_duration_attributes(data: VacationModeData) -> Mapping[str, Any]:
+    """Details of the current trip duration."""
+    if data.trip_start is None:
+        return {"away": False, "trip_start": None, "duration_hours": 0.0}
+    elapsed_hours = max(
+        0.0, (dt_util.utcnow() - data.trip_start).total_seconds() / 3600
+    )
+    return {
+        "away": True,
+        "trip_start": data.trip_start.isoformat(),
+        "duration_hours": round(elapsed_hours, 1),
+    }
+
+
+def _snowfall_sum_today(data: VacationModeData) -> float | None:
+    """Total snowfall forecast for today."""
+    if data.weather is None or not data.weather.daily:
+        return None
+    return data.weather.daily[0].get("snowfall_sum")
+
+
+def _aurora_attributes(data: VacationModeData) -> Mapping[str, Any] | None:
+    """Details of the geomagnetic activity and viewing estimate."""
+    if data.aurora is None:
+        return None
+    return {
+        "chance": data.aurora.chance,
+        "min_latitude": data.aurora.min_latitude,
+        "observed_at": (
+            data.aurora.observed_at.isoformat() if data.aurora.observed_at else None
+        ),
+        "cloud_cover": _current(data, "cloud_cover"),
+    }
+
+
 SENSORS: tuple[VacationModeSensorDescription, ...] = (
     VacationModeSensorDescription(
         key="distance_home",
@@ -232,6 +277,34 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
         suggested_display_precision=1,
         value_fn=lambda data: _current(data, "precipitation"),
         available_fn=lambda data: data.weather is not None,
+    ),
+    VacationModeSensorDescription(
+        key="snow_depth",
+        translation_key="snow_depth",
+        module=MODULE_WEATHER,
+        device_class=SensorDeviceClass.DISTANCE,
+        native_unit_of_measurement=UnitOfLength.METERS,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_fn=lambda data: _current(data, "snow_depth"),
+        available_fn=lambda data: data.weather is not None,
+        attributes_fn=lambda data: {
+            "snowfall": _current(data, "snowfall"),
+            "snowfall_sum_today": _snowfall_sum_today(data),
+        },
+    ),
+    VacationModeSensorDescription(
+        key="elevation",
+        translation_key="elevation",
+        module=MODULE_WEATHER,
+        device_class=SensorDeviceClass.DISTANCE,
+        native_unit_of_measurement=UnitOfLength.METERS,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_fn=lambda data: data.weather.elevation if data.weather else None,
+        available_fn=lambda data: (
+            data.weather is not None and data.weather.elevation is not None
+        ),
     ),
     VacationModeSensorDescription(
         key="sunrise",
@@ -350,6 +423,9 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
         attributes_fn=lambda data: {
             "wave_period": _marine(data, "wave_period"),
             "wave_direction": _marine(data, "wave_direction"),
+            "swell_wave_height": _marine(data, "swell_wave_height"),
+            "swell_wave_period": _marine(data, "swell_wave_period"),
+            "swell_wave_direction": _marine(data, "swell_wave_direction"),
         },
     ),
     # -- holidays ---------------------------------------------------------
@@ -433,6 +509,27 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
             else None
         ),
     ),
+    # -- aurora -----------------------------------------------------------
+    VacationModeSensorDescription(
+        key="aurora_kp",
+        translation_key="aurora_kp",
+        module=MODULE_AURORA,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_fn=lambda data: data.aurora.kp_index if data.aurora else None,
+        available_fn=lambda data: data.aurora is not None,
+        attributes_fn=_aurora_attributes,
+    ),
+    VacationModeSensorDescription(
+        key="aurora_chance",
+        translation_key="aurora_chance",
+        module=MODULE_AURORA,
+        device_class=SensorDeviceClass.ENUM,
+        options=list(AURORA_CHANCE_LEVELS),
+        value_fn=lambda data: data.aurora.chance if data.aurora else None,
+        available_fn=lambda data: data.aurora is not None,
+        attributes_fn=_aurora_attributes,
+    ),
     # -- country info -----------------------------------------------------
     VacationModeSensorDescription(
         key="emergency_number",
@@ -482,6 +579,7 @@ async def async_setup_entry(
         for description in SENSORS
         if description.module is None or modules.get(description.module)
     ]
+    entities.append(VacationModeTripDurationSensor(coordinator))
     # The timezone of the destination comes with the forecast.
     if modules.get(MODULE_WEATHER):
         entities.append(VacationModeLocalTimeSensor(coordinator))
@@ -603,3 +701,41 @@ class VacationModeLocalTimeSensor(VacationModeEntity, SensorEntity):
             "location": location_label(self.coordinator.data)
         }
         super()._handle_coordinator_update()
+
+
+class VacationModeTripDurationSensor(VacationModeEntity, RestoreEntity, SensorEntity):
+    """Whole days the tracked person has been away from home, persisted on restart."""
+
+    _attr_translation_key = "trip_duration"
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.DAYS
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator: VacationModeCoordinator) -> None:
+        """Initialise the trip duration sensor."""
+        super().__init__(coordinator, "trip_duration")
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the trip start timestamp across Home Assistant restarts."""
+        await super().async_added_to_hass()
+        if (last_state := await self.async_get_last_state()) is None:
+            return
+        if not last_state.attributes.get("away"):
+            return
+        raw_start = last_state.attributes.get("trip_start")
+        if not isinstance(raw_start, str):
+            return
+        if (parsed := dt_util.parse_datetime(raw_start)) is None:
+            return
+        self.coordinator.restore_trip_start(parsed)
+        self.async_write_ha_state()
+
+    @property
+    def native_value(self) -> int:
+        """Return whole days away from home."""
+        return _trip_duration_days(self.coordinator.data)
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any]:
+        """Return the trip start timestamp and elapsed hours."""
+        return _trip_duration_attributes(self.coordinator.data)

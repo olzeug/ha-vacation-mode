@@ -24,6 +24,7 @@
           "currency": "Wechselkurs",
           "travel_advice": "Sicherheitshinweise",
           "earthquakes": "Erdbeben in der Umgebung",
+          "aurora": "Polarlichter",
           "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser)",
           "travel_advice_source": "Quelle für Sicherheitshinweise"
         }
@@ -49,6 +50,7 @@
           "currency": "Wechselkurs",
           "travel_advice": "Sicherheitshinweise",
           "earthquakes": "Erdbeben in der Umgebung",
+          "aurora": "Polarlichter",
           "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser)",
           "travel_advice_source": "Quelle für Sicherheitshinweise"
         }
@@ -86,8 +88,11 @@
   "entity": {
     "sensor": {
       "distance_home": { "name": "Entfernung von zu Hause" },
+      "trip_duration": { "name": "Reisedauer" },
       "country": { "name": "Land" },
       "temperature_max": { "name": "Höchsttemperatur heute" },
+      "snow_depth": { "name": "Schneehöhe" },
+      "elevation": { "name": "Höhe über dem Meeresspiegel" },
       "sunrise": { "name": "Sonnenaufgang" },
       "sunset": { "name": "Sonnenuntergang" },
       "time_difference": { "name": "Zeitverschiebung" },
@@ -109,6 +114,16 @@
         }
       },
       "earthquake_count": { "name": "Erdbeben (7 Tage)" },
+      "aurora_kp": { "name": "Polarlicht Kp-Index" },
+      "aurora_chance": {
+        "name": "Polarlicht-Chance",
+        "state": {
+          "none": "Keine",
+          "low": "Gering",
+          "moderate": "Mittel",
+          "high": "Hoch"
+        }
+      },
       "emergency_number": { "name": "Notrufnummer" },
       "plug_type": { "name": "Steckertyp" }
     },

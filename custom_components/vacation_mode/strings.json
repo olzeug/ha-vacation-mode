@@ -24,6 +24,7 @@
           "currency": "Exchange rate",
           "travel_advice": "Travel advisory",
           "earthquakes": "Earthquakes nearby",
+          "aurora": "Northern lights (aurora / Kp index)",
           "country_info": "Country facts (emergency number, plug, tap water)",
           "travel_advice_source": "Travel advisory source"
         }
@@ -49,6 +50,7 @@
           "currency": "Exchange rate",
           "travel_advice": "Travel advisory",
           "earthquakes": "Earthquakes nearby",
+          "aurora": "Northern lights (aurora / Kp index)",
           "country_info": "Country facts (emergency number, plug, tap water)",
           "travel_advice_source": "Travel advisory source"
         }
@@ -86,8 +88,11 @@
   "entity": {
     "sensor": {
       "distance_home": { "name": "Distance from home" },
+      "trip_duration": { "name": "Trip duration" },
       "country": { "name": "Country" },
       "temperature_max": { "name": "Maximum temperature today" },
+      "snow_depth": { "name": "Snow depth" },
+      "elevation": { "name": "Elevation" },
       "sunrise": { "name": "Sunrise" },
       "sunset": { "name": "Sunset" },
       "time_difference": { "name": "Time difference" },
@@ -109,6 +114,16 @@
         }
       },
       "earthquake_count": { "name": "Earthquakes (7 days)" },
+      "aurora_kp": { "name": "Aurora Kp index" },
+      "aurora_chance": {
+        "name": "Aurora chance",
+        "state": {
+          "none": "None",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High"
+        }
+      },
       "emergency_number": { "name": "Emergency number" },
       "plug_type": { "name": "Plug type" }
     },

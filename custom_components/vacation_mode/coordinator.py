@@ -46,6 +46,7 @@ from .const import (
     DOMAIN,
     LOCATION_CHANGE_THRESHOLD_M,
     MODULE_AIR_QUALITY,
+    MODULE_AURORA,
     MODULE_COUNTRY_INFO,
     MODULE_CURRENCY,
     MODULE_EARTHQUAKES,
@@ -53,6 +54,7 @@ from .const import (
     MODULE_MARINE,
     MODULE_TRAVEL_ADVICE,
     MODULE_WEATHER,
+    TTL_AURORA,
     TTL_CURRENCY,
     TTL_GEOCODE,
     TTL_HOLIDAYS,
@@ -95,6 +97,7 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
         self._cache: dict[str, _CacheEntry] = {}
         self._geocoded_at: tuple[float, float] | None = None
         self._last_location: tuple[float, float] | None = None
+        self._trip_start: datetime | None = None
         self._failing_sources: set[str] = set()
         self._user_agent: str = api.DEFAULT_USER_AGENT
 
@@ -188,6 +191,28 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
         metres = location_distance(latitude, longitude, home[0], home[1])
         return round(metres / 1000, 2) if metres is not None else None
 
+    def _update_trip_start(self) -> datetime | None:
+        """Track when the person last left home."""
+        state = self.hass.states.get(self.person_entity_id)
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return self._trip_start
+        if state.state == STATE_HOME:
+            self._trip_start = None
+            return None
+        if self._trip_start is None:
+            self._trip_start = state.last_changed or dt_util.utcnow()
+        return self._trip_start
+
+    def restore_trip_start(self, trip_start: datetime) -> None:
+        """Restore a persisted trip start timestamp if the person is still away."""
+        state = self.hass.states.get(self.person_entity_id)
+        if state is not None and state.state == STATE_HOME:
+            return
+        if self._trip_start is None or trip_start < self._trip_start:
+            self._trip_start = trip_start
+            if self.data is not None:
+                self.data.trip_start = trip_start
+
     @callback
     def _handle_person_change(self, event: Event[EventStateChangedData]) -> None:
         """React to movement of the tracked person."""
@@ -207,6 +232,7 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
         if self.data is not None:
             self.data.latitude, self.data.longitude = location
             self.data.distance_home = self._distance_home(*location)
+            self.data.trip_start = self._update_trip_start()
             self.async_update_listeners()
 
     # -- source helpers -----------------------------------------------------
@@ -340,6 +366,7 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
             latitude=latitude,
             longitude=longitude,
             distance_home=self._distance_home(latitude, longitude),
+            trip_start=self._update_trip_start(),
         )
 
         modules = self.modules
@@ -383,6 +410,15 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
                 fallback=(
                     self.data.earthquakes if keep_previous and self.data else None
                 ),
+            )
+        if modules.get(MODULE_AURORA):
+            tasks["aurora"] = self._async_source(
+                "aurora",
+                lambda: api.async_get_aurora(self._session, latitude),
+                errors,
+                cache_key=f"{latitude:.1f}",
+                ttl=TTL_AURORA,
+                fallback=(self.data.aurora if keep_previous and self.data else None),
             )
         if modules.get(MODULE_HOLIDAYS) and country_code:
             tasks["holidays"] = self._async_source(
