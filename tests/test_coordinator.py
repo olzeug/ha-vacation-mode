@@ -14,6 +14,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.vacation_mode.const import (
+    ADVISORY_NONE,
     ADVISORY_SITUATION,
     LOCATION_CHANGE_THRESHOLD_M,
     TTL_TRAVEL_ADVICE,
@@ -440,3 +441,74 @@ async def test_advisory_failure_reuses_cache_and_marks_stale(
     advisory_state = hass.states.get("sensor.vacation_mode_traveller_travel_advisory")
     assert "stale" not in advisory_state.attributes
     assert "source_error" not in advisory_state.attributes
+
+
+async def test_germany_reports_no_advisory_without_warning(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Germany has no Foreign Office advisory and must not log a failure warning."""
+    caplog.set_level(logging.WARNING, logger="custom_components.vacation_mode")
+    germany_place = {
+        **payloads.NOMINATIM,
+        "address": {
+            "city": "Berlin",
+            "state": "Berlin",
+            "country": "Deutschland",
+            "country_code": "de",
+        },
+        "display_name": "Berlin, Deutschland",
+    }
+    with aioresponses() as mocked:
+        mocked.get(URLS["geocode"], payload=germany_place, repeat=True)
+        register_sources(mocked, failing={"advisory"})
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    data = config_entry.runtime_data.data
+    assert "advisory" not in data.errors
+    assert data.advisory is not None
+    assert data.advisory.level == ADVISORY_NONE
+    assert (
+        hass.states.get("sensor.vacation_mode_traveller_travel_advisory").state
+        == ADVISORY_NONE
+    )
+    assert (
+        hass.states.get("binary_sensor.vacation_mode_traveller_travel_warning").state
+        == "off"
+    )
+    assert not any(
+        record.levelno == logging.WARNING and "advisory" in record.message
+        for record in caplog.records
+    )
+
+
+async def test_missing_advisory_entry_is_not_a_source_error(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A valid AA payload without an entry for the country logs no warning."""
+    caplog.set_level(logging.WARNING, logger="custom_components.vacation_mode")
+    with aioresponses() as mocked:
+        mocked.get(URLS["advisory"], payload={"response": {}}, repeat=True)
+        register_sources(mocked)
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    data = config_entry.runtime_data.data
+    assert "advisory" not in data.errors
+    assert data.advisory is None
+    assert (
+        hass.states.get("sensor.vacation_mode_traveller_travel_advisory").state
+        == "unavailable"
+    )
+    assert not any(
+        record.levelno == logging.WARNING and "advisory" in record.message
+        for record in caplog.records
+    )

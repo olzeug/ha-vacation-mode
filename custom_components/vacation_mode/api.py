@@ -506,8 +506,24 @@ async def _async_advisory_details(
 
 async def async_get_travel_advice(
     session: ClientSession, country_code: str, iso3: str | None
-) -> TravelAdvisory:
-    """Fetch the German Federal Foreign Office advisory for a country."""
+) -> TravelAdvisory | None:
+    """Fetch the German Federal Foreign Office advisory for a country.
+
+    Germany itself has no foreign travel advisory and is reported as
+    ``ADVISORY_NONE`` without querying the endpoint. Other territories missing
+    from a valid response return ``None`` rather than failing as a source error.
+    """
+    if country_code.upper() == "DE":
+        return TravelAdvisory(
+            level=ADVISORY_NONE,
+            title=None,
+            country_name="Deutschland",
+            summary=None,
+            last_changes=None,
+            last_modified=None,
+            url=None,
+        )
+
     payload = await _fetch_json(session, TRAVEL_ADVICE_URL)
     response = payload.get("response") if isinstance(payload, dict) else None
     if not isinstance(response, dict):
@@ -546,7 +562,8 @@ async def async_get_travel_advice(
             url=f"{TRAVEL_ADVICE_PAGE_URL}/{content_id}",
         )
 
-    raise VacationModeApiError(f"No travel advice entry for {country_code}")
+    _LOGGER.debug("No travel advice entry for %s", country_code)
+    return None
 
 
 async def async_get_earthquakes(
