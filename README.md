@@ -27,6 +27,31 @@ integration is fully translated into English and German.
 
 ## Screenshots
 
+### Custom Lovelace Card
+
+<p align="center">
+  <img src="images/card-overview-light.png" alt="Overview card — Light theme (Phuket, Thailand)" width="45%">
+  <img src="images/card-overview-dark.png" alt="Overview card — Dark theme (Tromsø, Norway)" width="45%">
+</p>
+<p align="center">
+  <em><code>overview</code> preset in Light and Dark theme, adapting automatically to your Home Assistant theme.</em>
+</p>
+<p align="center">
+  <img src="images/card-weather.png" alt="Weather & Nature card (Tromsø, Norway)" width="45%">
+  <img src="images/card-details.png" alt="Country Facts & Essentials card (Tokyo, Japan)" width="45%">
+</p>
+<p align="center">
+  <em><code>weather</code> preset (left) and <code>details</code> preset (right).</em>
+</p>
+<p align="center">
+  <img src="images/card-alerts.png" alt="Safety & Status card (Reykjavík, Iceland)" width="45%">
+</p>
+<p align="center">
+  <em><code>alerts</code> preset showing travel advisories, earthquakes, aurora chance and snow depth.</em>
+</p>
+
+### Setup & Entities
+
 <p align="center">
   <img src="images/config-flow-person.png" alt="Config flow: choose the tracked person" width="45%">
   <img src="images/config-flow-modules.png" alt="Config flow: enable modules" width="45%">
@@ -36,10 +61,9 @@ integration is fully translated into English and German.
 </p>
 <p align="center">
   <img src="images/entities-overview.png" alt="Entities created for a traveller" width="45%">
-  <img src="images/dashboard-example.png" alt="Example dashboard card" width="45%">
 </p>
 <p align="center">
-  <em>Some of the entities the integration creates, and an example of how they can be used on a dashboard.</em>
+  <em>Some of the entities the integration creates for each tracked traveller.</em>
 </p>
 
 ## Highlights
