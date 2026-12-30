@@ -64,6 +64,15 @@ DEFAULT_MODULES: Final[dict[str, bool]] = {module: True for module in MODULES}
 # (reverse geocoding, weather, ...) is refetched.
 LOCATION_CHANGE_THRESHOLD_M: Final = 10_000
 
+# Outbound coordinate precision (decimal places) per external API.
+# Raw GPS precision (~0.1–1 m) never leaves Home Assistant; each request is
+# rounded to the coarsest precision that still yields accurate results.
+COORD_PRECISION_WEATHER: Final = 2  # ~1.1 km at the equator
+COORD_PRECISION_MARINE: Final = 2  # ~1.1 km (preserves coastal vs. inland)
+COORD_PRECISION_GEOCODE: Final = 2  # ~1.1 km (city/region/border, no address)
+COORD_PRECISION_AIR_QUALITY: Final = 1  # ~11 km (matches regional AQ models)
+COORD_PRECISION_EARTHQUAKES: Final = 1  # ~11 km (vs. 500 km search radius)
+
 # Earthquake query window.
 EARTHQUAKE_RADIUS_KM: Final = 500
 EARTHQUAKE_DAYS: Final = 7

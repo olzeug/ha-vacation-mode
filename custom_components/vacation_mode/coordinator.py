@@ -39,6 +39,7 @@ from .const import (
     CONF_MODULES,
     CONF_PERSON_ENTITY,
     CONF_TRAVEL_ADVICE_SOURCE,
+    COORD_PRECISION_GEOCODE,
     DEFAULT_HOME_CURRENCY,
     DEFAULT_MODULES,
     DEFAULT_SCAN_INTERVAL,
@@ -321,7 +322,10 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
                 user_agent=self._user_agent,
             ),
             errors,
-            cache_key=f"{latitude:.3f},{longitude:.3f}",
+            cache_key=(
+                f"{latitude:.{COORD_PRECISION_GEOCODE}f},"
+                f"{longitude:.{COORD_PRECISION_GEOCODE}f}"
+            ),
             ttl=TTL_GEOCODE,
             fallback=fallback,
         )

@@ -26,6 +26,11 @@ from .const import (
     AURORA_CHANCE_LOW,
     AURORA_CHANCE_MODERATE,
     AURORA_CHANCE_NONE,
+    COORD_PRECISION_AIR_QUALITY,
+    COORD_PRECISION_EARTHQUAKES,
+    COORD_PRECISION_GEOCODE,
+    COORD_PRECISION_MARINE,
+    COORD_PRECISION_WEATHER,
     DEFAULT_TRAVEL_ADVICE_SOURCE,
     EARTHQUAKE_DAYS,
     EARTHQUAKE_MIN_MAGNITUDE,
@@ -233,6 +238,13 @@ def _parse_local(value: str | None, tz: tzinfo) -> datetime | None:
         return None
 
 
+def _round_coords(
+    latitude: float, longitude: float, precision: int
+) -> tuple[float, float]:
+    """Round coordinates to limit the precision sent to external APIs."""
+    return round(latitude, precision), round(longitude, precision)
+
+
 def _series(payload: dict[str, Any], section: str, key: str) -> list[Any]:
     """Return one series of a time indexed Open-Meteo section."""
     values = payload.get(section, {}).get(key)
@@ -243,12 +255,13 @@ async def async_get_forecast(
     session: ClientSession, latitude: float, longitude: float
 ) -> WeatherData:
     """Fetch current conditions and the 7 day forecast from Open-Meteo."""
+    lat, lon = _round_coords(latitude, longitude, COORD_PRECISION_WEATHER)
     payload = await _fetch_json(
         session,
         FORECAST_URL,
         {
-            "latitude": latitude,
-            "longitude": longitude,
+            "latitude": lat,
+            "longitude": lon,
             "current": ",".join(CURRENT_FIELDS),
             "hourly": ",".join(HOURLY_FIELDS),
             "daily": ",".join(DAILY_FIELDS),
@@ -349,12 +362,13 @@ async def async_get_air_quality(
     session: ClientSession, latitude: float, longitude: float
 ) -> dict[str, float | None]:
     """Fetch air quality and pollen values from Open-Meteo."""
+    lat, lon = _round_coords(latitude, longitude, COORD_PRECISION_AIR_QUALITY)
     payload = await _fetch_json(
         session,
         AIR_QUALITY_URL,
         {
-            "latitude": latitude,
-            "longitude": longitude,
+            "latitude": lat,
+            "longitude": lon,
             "current": ",".join(AIR_QUALITY_FIELDS),
             "timezone": "auto",
         },
@@ -369,13 +383,14 @@ async def async_get_marine(
     session: ClientSession, latitude: float, longitude: float
 ) -> dict[str, float | None] | None:
     """Fetch marine conditions, or None when the location is not coastal."""
+    lat, lon = _round_coords(latitude, longitude, COORD_PRECISION_MARINE)
     try:
         payload = await _fetch_json(
             session,
             MARINE_URL,
             {
-                "latitude": latitude,
-                "longitude": longitude,
+                "latitude": lat,
+                "longitude": lon,
                 "current": ",".join(MARINE_FIELDS),
                 "timezone": "auto",
             },
@@ -383,7 +398,7 @@ async def async_get_marine(
     except VacationModeApiError as err:
         # Inland coordinates are answered with HTTP 400 rather than empty data.
         if err.status == 400:
-            _LOGGER.debug("No marine data for %s/%s: %s", latitude, longitude, err)
+            _LOGGER.debug("No marine data for %s/%s: %s", lat, lon, err)
             return None
         raise
 
@@ -406,6 +421,7 @@ async def async_reverse_geocode(
     """Resolve coordinates to a place using Nominatim."""
     global _nominatim_last_call  # noqa: PLW0603
 
+    lat, lon = _round_coords(latitude, longitude, COORD_PRECISION_GEOCODE)
     lock = _get_nominatim_lock()
     async with lock:
         elapsed = time.monotonic() - _nominatim_last_call
@@ -416,8 +432,8 @@ async def async_reverse_geocode(
                 session,
                 NOMINATIM_URL,
                 {
-                    "lat": latitude,
-                    "lon": longitude,
+                    "lat": lat,
+                    "lon": lon,
                     "format": "jsonv2",
                     "zoom": 10,
                     "accept-language": language,
@@ -779,14 +795,15 @@ async def async_get_earthquakes(
     session: ClientSession, latitude: float, longitude: float
 ) -> EarthquakeInfo:
     """Fetch recent seismic events around the location from the USGS."""
+    lat, lon = _round_coords(latitude, longitude, COORD_PRECISION_EARTHQUAKES)
     start = dt_util.utcnow() - timedelta(days=EARTHQUAKE_DAYS)
     payload = await _fetch_json(
         session,
         USGS_URL,
         {
             "format": "geojson",
-            "latitude": latitude,
-            "longitude": longitude,
+            "latitude": lat,
+            "longitude": lon,
             "maxradiuskm": EARTHQUAKE_RADIUS_KM,
             "starttime": start.strftime("%Y-%m-%dT%H:%M:%S"),
             "minmagnitude": EARTHQUAKE_MIN_MAGNITUDE,

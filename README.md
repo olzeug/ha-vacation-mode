@@ -59,6 +59,9 @@ integration is fully translated into English and German.
   water safety for 245 countries, bundled with the integration.
 - **Efficient by design** — reverse geocoding only runs on relevant movement,
   never on every poll, respecting the Nominatim usage policy.
+- **Privacy by design** — raw GPS coordinates never leave Home Assistant.
+  Each outbound API call rounds coordinates to the coarsest precision that
+  still produces accurate results (see [Privacy](#privacy)).
 - **Modular** — enable only the modules you need; a disabled module creates no
   entities and is never queried.
 
@@ -186,6 +189,46 @@ what the 30 minute poll is for.
   `source_error` in the attributes; otherwise the affected entities become
   `unavailable`. The rest of the integration stays unaffected. The update only
   fails outright when the tracked person has no coordinates at all.
+
+## Privacy
+
+Because this integration tracks a `person` or `device_tracker`, **data
+minimization** is built in: exact GPS coordinates (typically 5–6 decimal
+places, accurate to ~0.1–1 m) never leave your Home Assistant instance. Every
+outbound request only includes the coarsest location information that the
+corresponding API actually needs:
+
+| Source | Location data sent | Approx. accuracy | Why |
+| --- | --- | --- | --- |
+| Nominatim (OpenStreetMap) | Rounded to **2 decimals** (`zoom=10`) | ~1.1 km | Accurate city, region (`ISO 3166-2`) and country border resolution without revealing a street or home address |
+| Open-Meteo (Weather) | Rounded to **2 decimals** | ~1.1 km | Matches weather model grid and elevation resolution |
+| Open-Meteo (Marine) | Rounded to **2 decimals** | ~1.1 km | Keeps coastal vs. inland detection reliable |
+| Open-Meteo (Air Quality) | Rounded to **1 decimal** | ~11 km | Matches regional air quality and pollen model grids |
+| USGS (Earthquakes) | Rounded to **1 decimal** | ~11 km | Negligible compared to the 500 km search radius |
+| Nager.Date (Holidays) | Country code only (no coordinates) | Country | Public holidays depend only on country and region |
+| ExchangeRate-API | Currency code only (no coordinates) | — | Exchange rates are independent of exact position |
+| Auswärtiges Amt / UK FCDO | None / country slug | Country | Travel advisories are country-level |
+| NOAA SWPC (Aurora) | None (global K-index) | — | Visibility chance is computed **locally** |
+| Country facts, distance home, trip duration | None (offline) | — | Computed or loaded **locally** from bundled data |
+
+*(Distances above are at the equator; east–west resolution is even coarser at
+higher latitudes — e.g. 2 decimals is roughly 0.7 km at 50°N, 1 decimal roughly
+7 km.)*
+
+Additional privacy measures:
+
+- **Local accuracy preserved** — exact coordinates remain inside Home Assistant
+  so local calculations such as `distance_from_home` and earthquake distances
+  stay accurate.
+- **No unnecessary requests** — disabled modules are never queried, and reverse
+  geocoding is skipped until the tracked person moves more than **10 km**.
+- **Diagnostics redaction** — Home Assistant diagnostics downloads automatically
+  redact `latitude`, `longitude`, `city`, `state`, `display_name`, `location`
+  and `place`.
+
+The precision constants are defined centrally in
+[`custom_components/vacation_mode/const.py`](custom_components/vacation_mode/const.py)
+(`COORD_PRECISION_*`).
 
 ## Data sources
 
