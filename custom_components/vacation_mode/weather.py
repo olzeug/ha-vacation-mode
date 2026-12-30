@@ -222,9 +222,12 @@ class VacationModeWeather(VacationModeEntity, WeatherEntity):
         for entry in entries:
             if (stamp := entry.get("datetime")) is None:
                 continue
+            entry_is_day = (
+                bool(entry["is_day"]) if entry.get("is_day") is not None else daytime
+            )
             forecast = Forecast(
                 datetime=stamp.isoformat(),
-                condition=to_condition(entry.get("weather_code"), daytime),
+                condition=to_condition(entry.get("weather_code"), entry_is_day),
             )
             for key in FORECAST_KEYS:
                 if (value := entry.get(key)) is not None:

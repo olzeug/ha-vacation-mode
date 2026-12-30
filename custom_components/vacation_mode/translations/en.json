@@ -28,6 +28,9 @@
         }
       }
     },
+    "error": {
+      "invalid_currency": "Enter a 3-letter ISO 4217 currency code, for example EUR."
+    },
     "abort": {
       "already_configured": "This person is already being tracked."
     }
@@ -48,6 +51,9 @@
           "country_info": "Country facts (emergency number, plug, tap water)"
         }
       }
+    },
+    "error": {
+      "invalid_currency": "Enter a 3-letter ISO 4217 currency code, for example EUR."
     }
   },
   "services": {

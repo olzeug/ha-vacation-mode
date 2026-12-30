@@ -222,3 +222,42 @@ async def test_large_movement_triggers_refresh(
 
     assert coordinator.last_update_success
     assert coordinator.data.latitude == pytest.approx(payloads.LATITUDE + degrees)
+
+
+async def test_large_movement_drops_stale_location_fallbacks(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+) -> None:
+    """After moving far away, failed sources must not reuse the old location's data."""
+    with aioresponses() as mocked:
+        register_sources(mocked)
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    coordinator = config_entry.runtime_data
+    assert coordinator.data.weather is not None
+    assert coordinator.data.air_quality is not None
+    assert coordinator.data.earthquakes is not None
+
+    degrees = (LOCATION_CHANGE_THRESHOLD_M / 111_000) * 3
+    hass.states.async_set(
+        PERSON_ENTITY,
+        "not_home",
+        {
+            "latitude": payloads.LATITUDE + degrees,
+            "longitude": payloads.LONGITUDE,
+        },
+    )
+    with aioresponses() as mocked:
+        register_sources(mocked, failing={"forecast", "air_quality", "earthquakes"})
+        await coordinator.async_refresh()
+
+    data = coordinator.data
+    assert "weather" in data.errors
+    assert "air_quality" in data.errors
+    assert "earthquakes" in data.errors
+    assert data.weather is None
+    assert data.air_quality is None
+    assert data.earthquakes is None
