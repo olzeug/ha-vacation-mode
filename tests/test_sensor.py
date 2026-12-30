@@ -128,11 +128,10 @@ async def test_context_sensors(hass: HomeAssistant) -> None:
     # The strongest earthquake is the first (highest-magnitude) event.
     assert quakes.attributes["events"][0]["magnitude"] == 4.6
 
-    # The payload fixture pins the holiday to a fixed calendar date, but
-    # "days_until" is computed against the real clock, so it drifts by one
-    # every day the suite is run on. Compare against the same formula the
-    # sensor itself uses instead of a number that goes stale.
-    expected_days_until = (date(2026, 8, 12) - dt_util.now().date()).days
+    # The payload fixture pins the holiday to a fixed calendar date, while
+    # "days_until" is computed against the destination's current date.
+    destination_today = dt_util.utcnow().astimezone(DESTINATION_TZ).date()
+    expected_days_until = (date(2026, 8, 12) - destination_today).days
 
     holiday = hass.states.get(f"sensor.{PREFIX}_next_public_holiday")
     assert holiday.state == "วันแม่แห่งชาติ"
@@ -274,3 +273,21 @@ async def test_binary_sensors(hass: HomeAssistant) -> None:
         hass.states.get(f"binary_sensor.{PREFIX}_public_holiday_today").state
         == STATE_OFF
     )
+
+
+async def test_holiday_days_until_uses_destination_date(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """days_until follows the destination's calendar date, not HA's."""
+    # At 2026-08-11T19:00:00Z, it is already 2026-08-12 02:00 in Asia/Bangkok (+07:00),
+    # while UTC (and HA default TZ) is still on 2026-08-11.
+    freezer.move_to("2026-08-11T19:00:00+00:00")
+    coordinator = setup_integration.runtime_data
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    holiday = hass.states.get(f"sensor.{PREFIX}_next_public_holiday")
+    assert holiday.attributes["date"] == "2026-08-12"
+    assert holiday.attributes["days_until"] == 0

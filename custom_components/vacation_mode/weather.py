@@ -28,6 +28,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
     try:
@@ -247,7 +248,13 @@ class VacationModeWeather(VacationModeEntity, WeatherEntity):
         return self._forecast(weather.daily, True)
 
     async def async_forecast_hourly(self) -> list[Forecast] | None:
-        """Return the hourly forecast."""
+        """Return the hourly forecast from the current hour onwards."""
         if (weather := self.coordinator.data.weather) is None:
             return None
-        return self._forecast(weather.hourly, True)
+        current_hour = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+        upcoming = [
+            entry
+            for entry in weather.hourly
+            if (stamp := entry.get("datetime")) is not None and stamp >= current_hour
+        ]
+        return self._forecast(upcoming, True)

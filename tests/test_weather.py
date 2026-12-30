@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.weather import DOMAIN as WEATHER_DOMAIN
 from homeassistant.components.weather import SERVICE_GET_FORECASTS
 from homeassistant.core import HomeAssistant
@@ -55,8 +56,12 @@ async def test_daily_forecast(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.usefixtures("setup_integration")
-async def test_hourly_forecast(hass: HomeAssistant) -> None:
-    """Every hour of the first forecast day is exposed."""
+async def test_hourly_forecast(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Only the current hour and later are exposed in the hourly forecast."""
+    # 02:30 UTC is 09:30 in Asia/Bangkok (+07:00).
+    freezer.move_to("2026-07-31T02:30:00+00:00")
     response = await hass.services.async_call(
         WEATHER_DOMAIN,
         SERVICE_GET_FORECASTS,
@@ -66,11 +71,11 @@ async def test_hourly_forecast(hass: HomeAssistant) -> None:
     )
     forecast = response[ENTITY_ID]["forecast"]
 
-    assert len(forecast) == 24
-    assert forecast[0]["datetime"] == "2026-07-31T00:00:00+07:00"
-    assert forecast[0]["condition"] == "clear-night"
-    assert forecast[0]["temperature"] == 27.0
+    assert len(forecast) == 15
+    assert forecast[0]["datetime"] == "2026-07-31T09:00:00+07:00"
+    assert forecast[0]["condition"] == "partlycloudy"
     assert forecast[0]["humidity"] == 80
+    assert forecast[-1]["datetime"] == "2026-07-31T23:00:00+07:00"
 
 
 @pytest.mark.parametrize(

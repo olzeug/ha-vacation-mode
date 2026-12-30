@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone, tzinfo
 import html
 import logging
 import re
@@ -183,6 +183,11 @@ def _get_nominatim_lock() -> asyncio.Lock:
 class VacationModeApiError(Exception):
     """Raised when a data source cannot be queried."""
 
+    def __init__(self, message: str, *, status: int | None = None) -> None:
+        """Initialise the API error."""
+        super().__init__(message)
+        self.status = status
+
 
 async def _fetch_json(
     session: ClientSession,
@@ -199,7 +204,9 @@ async def _fetch_json(
             timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT),
         ) as response:
             if response.status != 200:
-                raise VacationModeApiError(f"{url} returned HTTP {response.status}")
+                raise VacationModeApiError(
+                    f"{url} returned HTTP {response.status}", status=response.status
+                )
             return await response.json(content_type=None)
     except TimeoutError as err:
         raise VacationModeApiError(f"{url} timed out") from err
@@ -209,17 +216,19 @@ async def _fetch_json(
         raise VacationModeApiError(f"{url} returned invalid JSON: {err}") from err
 
 
-def _tzinfo(offset_seconds: int) -> timezone:
-    """Build a fixed offset timezone for the target location."""
+async def _async_tzinfo(offset_seconds: int, timezone_name: str | None) -> tzinfo:
+    """Resolve the IANA timezone name, falling back to a fixed UTC offset."""
+    if timezone_name and (resolved := await dt_util.async_get_time_zone(timezone_name)):
+        return resolved
     return timezone(timedelta(seconds=offset_seconds))
 
 
-def _parse_local(value: str | None, tzinfo: timezone) -> datetime | None:
+def _parse_local(value: str | None, tz: tzinfo) -> datetime | None:
     """Parse a naive Open-Meteo timestamp as local time of the target location."""
     if not value:
         return None
     try:
-        return datetime.fromisoformat(value).replace(tzinfo=tzinfo)
+        return datetime.fromisoformat(value).replace(tzinfo=tz)
     except ValueError:
         return None
 
@@ -251,13 +260,16 @@ async def async_get_forecast(
         raise VacationModeApiError("Open-Meteo returned an unexpected payload")
 
     offset = int(payload.get("utc_offset_seconds") or 0)
-    tzinfo = _tzinfo(offset)
+    timezone_name = payload.get("timezone")
+    tz = await _async_tzinfo(
+        offset, timezone_name if isinstance(timezone_name, str) else None
+    )
     current = {key: payload["current"].get(key) for key in CURRENT_FIELDS}
 
     times = _series(payload, "daily", "time")
     daily = [
         {
-            "datetime": _parse_local(f"{day}T00:00", tzinfo),
+            "datetime": _parse_local(f"{day}T00:00", tz),
             "weather_code": _at(payload, "daily", "weather_code", index),
             "native_temperature": _at(payload, "daily", "temperature_2m_max", index),
             "native_templow": _at(payload, "daily", "temperature_2m_min", index),
@@ -275,8 +287,8 @@ async def async_get_forecast(
             ),
             "wind_bearing": _at(payload, "daily", "wind_direction_10m_dominant", index),
             "snowfall_sum": _at(payload, "daily", "snowfall_sum", index),
-            "sunrise": _parse_local(_at(payload, "daily", "sunrise", index), tzinfo),
-            "sunset": _parse_local(_at(payload, "daily", "sunset", index), tzinfo),
+            "sunrise": _parse_local(_at(payload, "daily", "sunrise", index), tz),
+            "sunset": _parse_local(_at(payload, "daily", "sunset", index), tz),
         }
         for index, day in enumerate(times)
     ]
@@ -284,7 +296,7 @@ async def async_get_forecast(
     hourly_times = _series(payload, "hourly", "time")
     hourly = [
         {
-            "datetime": _parse_local(stamp, tzinfo),
+            "datetime": _parse_local(stamp, tz),
             "weather_code": _at(payload, "hourly", "weather_code", index),
             "native_temperature": _at(payload, "hourly", "temperature_2m", index),
             "native_apparent_temperature": _at(
@@ -370,8 +382,10 @@ async def async_get_marine(
         )
     except VacationModeApiError as err:
         # Inland coordinates are answered with HTTP 400 rather than empty data.
-        _LOGGER.debug("No marine data for %s/%s: %s", latitude, longitude, err)
-        return None
+        if err.status == 400:
+            _LOGGER.debug("No marine data for %s/%s: %s", latitude, longitude, err)
+            return None
+        raise
 
     current = payload.get("current") if isinstance(payload, dict) else None
     if not isinstance(current, dict):
@@ -395,7 +409,7 @@ async def async_reverse_geocode(
     lock = _get_nominatim_lock()
     async with lock:
         elapsed = time.monotonic() - _nominatim_last_call
-        if elapsed < NOMINATIM_MIN_INTERVAL:
+        if NOMINATIM_MIN_INTERVAL > 0 and 0 <= elapsed < NOMINATIM_MIN_INTERVAL:
             await asyncio.sleep(NOMINATIM_MIN_INTERVAL - elapsed)
         try:
             payload = await _fetch_json(
@@ -418,6 +432,7 @@ async def async_reverse_geocode(
 
     address = payload["address"]
     country_code = address.get("country_code")
+    region_code = _extract_region_code(address)
     return Place(
         country=address.get("country"),
         country_code=country_code.upper() if country_code else None,
@@ -427,13 +442,31 @@ async def async_reverse_geocode(
         or address.get("municipality"),
         state=address.get("state"),
         display_name=payload.get("display_name"),
+        region_code=region_code,
     )
 
 
+def _extract_region_code(address: dict[str, Any]) -> str | None:
+    """Extract the ISO 3166-2 region code from a Nominatim address dict."""
+    if isinstance(lvl4 := address.get("ISO3166-2-lvl4"), str) and lvl4:
+        return lvl4.upper()
+    for key in sorted(address):
+        if key.startswith("ISO3166-2-lvl"):
+            value = address.get(key)
+            if isinstance(value, str) and value:
+                return value.upper()
+    return None
+
+
 async def async_get_holidays(
-    session: ClientSession, country_code: str, today: date
+    session: ClientSession,
+    country_code: str,
+    today: date,
+    *,
+    region_code: str | None = None,
 ) -> HolidayInfo:
     """Fetch public holidays for the current and next year from Nager.Date."""
+    normalized_region = region_code.upper() if region_code else None
     holidays: list[Holiday] = []
     for year in (today.year, today.year + 1):
         try:
@@ -451,12 +484,30 @@ async def async_get_holidays(
                 day = date.fromisoformat(item["date"])
             except (KeyError, TypeError, ValueError):
                 continue
+            raw_counties = item.get("counties")
+            counties = (
+                tuple(
+                    county.upper()
+                    for county in raw_counties
+                    if isinstance(county, str) and county
+                )
+                if isinstance(raw_counties, list)
+                else ()
+            )
+            nationwide = bool(item.get("global", True))
+            if (
+                not nationwide
+                and counties
+                and (normalized_region is None or normalized_region not in counties)
+            ):
+                continue
             holidays.append(
                 Holiday(
                     day=day,
                     name=item.get("name") or "",
                     local_name=item.get("localName") or item.get("name") or "",
-                    nationwide=bool(item.get("global", True)),
+                    nationwide=nationwide,
+                    counties=counties,
                 )
             )
 

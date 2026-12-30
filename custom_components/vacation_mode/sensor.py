@@ -143,6 +143,13 @@ def _destination_now(data: VacationModeData) -> datetime | None:
     return dt_util.utcnow().astimezone(data.destination_tz)
 
 
+def _destination_today(data: VacationModeData) -> date:
+    """Return the current calendar date at the destination."""
+    if (now := _destination_now(data)) is not None:
+        return now.date()
+    return dt_util.now().date()
+
+
 def _next_holiday_attributes(data: VacationModeData) -> Mapping[str, Any] | None:
     """Date, weekday and remaining days of the upcoming public holiday."""
     if data.holidays is None or data.holidays.next is None:
@@ -150,7 +157,7 @@ def _next_holiday_attributes(data: VacationModeData) -> Mapping[str, Any] | None
     holiday = data.holidays.next
     return {
         "date": holiday.day.isoformat(),
-        "days_until": (holiday.day - dt_util.now().date()).days,
+        "days_until": (holiday.day - _destination_today(data)).days,
         "name": holiday.name,
         "local_name": holiday.local_name,
         "nationwide": holiday.nationwide,

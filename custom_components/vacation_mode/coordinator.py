@@ -401,6 +401,7 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
                 "marine",
                 lambda: api.async_get_marine(self._session, latitude, longitude),
                 errors,
+                fallback=(self.data.marine if keep_previous and self.data else None),
             )
         if modules.get(MODULE_EARTHQUAKES):
             tasks["earthquakes"] = self._async_source(
@@ -419,16 +420,6 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
                 cache_key=f"{latitude:.1f}",
                 ttl=TTL_AURORA,
                 fallback=(self.data.aurora if keep_previous and self.data else None),
-            )
-        if modules.get(MODULE_HOLIDAYS) and country_code:
-            tasks["holidays"] = self._async_source(
-                "holidays",
-                lambda: api.async_get_holidays(
-                    self._session, country_code, dt_util.now().date()
-                ),
-                errors,
-                cache_key=f"{country_code}-{dt_util.now().date()}",
-                ttl=TTL_HOLIDAYS,
             )
         if modules.get(MODULE_CURRENCY) and data.country and data.country.currency:
             base = self._option(CONF_HOME_CURRENCY, DEFAULT_HOME_CURRENCY)
@@ -470,6 +461,26 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
                 setattr(data, name, result)
 
         data.destination_tz = await self._async_destination_tz(data)
+
+        if modules.get(MODULE_HOLIDAYS) and country_code:
+            region_code = data.place.region_code if data.place else None
+            today = (
+                dt_util.utcnow().astimezone(data.destination_tz).date()
+                if data.destination_tz is not None
+                else dt_util.now().date()
+            )
+            data.holidays = await self._async_source(
+                "holidays",
+                lambda: api.async_get_holidays(
+                    self._session,
+                    country_code,
+                    today,
+                    region_code=region_code,
+                ),
+                errors,
+                cache_key=f"{country_code}-{region_code or ''}-{today}",
+                ttl=TTL_HOLIDAYS,
+            )
 
         if not modules.get(MODULE_COUNTRY_INFO):
             data.country = None

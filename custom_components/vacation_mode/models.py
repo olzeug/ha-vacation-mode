@@ -16,6 +16,7 @@ class Place:
     city: str | None
     state: str | None
     display_name: str | None
+    region_code: str | None = None
 
 
 @dataclass(slots=True)
@@ -56,6 +57,7 @@ class Holiday:
     name: str
     local_name: str
     nationwide: bool
+    counties: tuple[str, ...] = ()
 
 
 @dataclass(slots=True)
