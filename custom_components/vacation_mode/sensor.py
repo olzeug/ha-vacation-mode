@@ -154,6 +154,26 @@ def _next_holiday_attributes(data: VacationModeData) -> Mapping[str, Any] | None
     }
 
 
+def _advisory_attributes(data: VacationModeData) -> Mapping[str, Any] | None:
+    """Details of the travel advisory, flagging stale cached data on errors."""
+    if data.advisory is None:
+        return None
+    attrs: dict[str, Any] = {
+        "title": data.advisory.title,
+        "country": data.advisory.country_name,
+        "summary": data.advisory.summary,
+        "last_changes": data.advisory.last_changes,
+        "last_modified": data.advisory.last_modified.isoformat()
+        if data.advisory.last_modified
+        else None,
+        "url": data.advisory.url,
+    }
+    if (error := data.errors.get("advisory")) is not None:
+        attrs["stale"] = True
+        attrs["source_error"] = error
+    return attrs
+
+
 def _forecast_max(data: VacationModeData) -> float | None:
     """Highest temperature forecast for today."""
     if data.weather is None or not data.weather.daily:
@@ -386,20 +406,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
         options=list(ADVISORY_LEVELS),
         value_fn=lambda data: data.advisory.level if data.advisory else None,
         available_fn=lambda data: data.advisory is not None,
-        attributes_fn=lambda data: (
-            {
-                "title": data.advisory.title,
-                "country": data.advisory.country_name,
-                "summary": data.advisory.summary,
-                "last_changes": data.advisory.last_changes,
-                "last_modified": data.advisory.last_modified.isoformat()
-                if data.advisory.last_modified
-                else None,
-                "url": data.advisory.url,
-            }
-            if data.advisory
-            else None
-        ),
+        attributes_fn=_advisory_attributes,
     ),
     # -- earthquakes ------------------------------------------------------
     VacationModeSensorDescription(

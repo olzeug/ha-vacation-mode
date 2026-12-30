@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+import logging
+
 from aioresponses import aioresponses
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.vacation_mode.const import (
     ADVISORY_SITUATION,
     LOCATION_CHANGE_THRESHOLD_M,
+    TTL_TRAVEL_ADVICE,
 )
 
 from . import payloads
@@ -312,3 +318,125 @@ async def test_named_zone_falls_back_via_in_zones_and_name(
     await coordinator.async_refresh()
     assert coordinator.data.latitude == pytest.approx(48.137)
     assert coordinator.data.longitude == pytest.approx(11.576)
+
+
+async def test_source_failure_logs_warning_once_and_info_on_recovery(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Rate-limit failure warnings per source and log recovery at INFO."""
+    caplog.set_level(logging.DEBUG, logger="custom_components.vacation_mode")
+    with aioresponses() as mocked:
+        register_sources(mocked, failing={"advisory"})
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    coordinator = config_entry.runtime_data
+    assert (
+        hass.states.get("sensor.vacation_mode_traveller_travel_advisory").state
+        == "unavailable"
+    )
+    assert (
+        hass.states.get("binary_sensor.vacation_mode_traveller_travel_warning").state
+        == "unavailable"
+    )
+    warnings = [
+        record
+        for record in caplog.records
+        if record.levelno == logging.WARNING and "advisory" in record.message
+    ]
+    assert len(warnings) == 1
+
+    # Second consecutive failure stays at DEBUG, no duplicate WARNING.
+    caplog.clear()
+    with aioresponses() as mocked:
+        register_sources(mocked, failing={"advisory"})
+        await coordinator.async_refresh()
+
+    assert not any(
+        record.levelno == logging.WARNING and "advisory" in record.message
+        for record in caplog.records
+    )
+    assert any(
+        record.levelno == logging.DEBUG
+        and "advisory" in record.message
+        and "still failing" in record.message
+        for record in caplog.records
+    )
+
+    # Recovery clears the failure flag and logs at INFO.
+    caplog.clear()
+    with aioresponses() as mocked:
+        register_sources(mocked)
+        await coordinator.async_refresh()
+
+    assert any(
+        record.levelno == logging.INFO
+        and "advisory" in record.message
+        and "recovered" in record.message
+        for record in caplog.records
+    )
+    assert (
+        hass.states.get("sensor.vacation_mode_traveller_travel_advisory").state
+        == ADVISORY_SITUATION
+    )
+
+
+async def test_advisory_failure_reuses_cache_and_marks_stale(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """When an expired advisory fails to refresh, keep cached data and flag it."""
+    caplog.set_level(logging.WARNING, logger="custom_components.vacation_mode")
+    with aioresponses() as mocked:
+        register_sources(mocked)
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    coordinator = config_entry.runtime_data
+    freezer.move_to(dt_util.utcnow() + TTL_TRAVEL_ADVICE + timedelta(minutes=1))
+
+    caplog.clear()
+    with aioresponses() as mocked:
+        register_sources(mocked, failing={"advisory"})
+        await coordinator.async_refresh()
+
+    data = coordinator.data
+    assert "advisory" in data.errors
+    assert data.advisory is not None
+    assert data.advisory.level == ADVISORY_SITUATION
+
+    advisory_state = hass.states.get("sensor.vacation_mode_traveller_travel_advisory")
+    assert advisory_state.state == ADVISORY_SITUATION
+    assert advisory_state.attributes["stale"] is True
+    assert "source_error" in advisory_state.attributes
+
+    warning_state = hass.states.get(
+        "binary_sensor.vacation_mode_traveller_travel_warning"
+    )
+    assert warning_state.state == "on"
+    assert warning_state.attributes["stale"] is True
+    assert "source_error" in warning_state.attributes
+
+    assert any(
+        record.levelno == logging.WARNING
+        and "advisory" in record.message
+        and "cached" in record.message
+        for record in caplog.records
+    )
+
+    # Once the source recovers, stale/source_error attributes disappear.
+    with aioresponses() as mocked:
+        register_sources(mocked)
+        await coordinator.async_refresh()
+
+    advisory_state = hass.states.get("sensor.vacation_mode_traveller_travel_advisory")
+    assert "stale" not in advisory_state.attributes
+    assert "source_error" not in advisory_state.attributes

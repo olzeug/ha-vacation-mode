@@ -22,7 +22,7 @@
           "marine": "Water temperature and waves",
           "holidays": "Public holidays",
           "currency": "Exchange rate",
-          "travel_advice": "Travel advisory (German Federal Foreign Office)",
+          "travel_advice": "Travel advisory (German Federal Foreign Office, German only)",
           "earthquakes": "Earthquakes nearby",
           "country_info": "Country facts (emergency number, plug, tap water)"
         }
@@ -46,7 +46,7 @@
           "marine": "Water temperature and waves",
           "holidays": "Public holidays",
           "currency": "Exchange rate",
-          "travel_advice": "Travel advisory (German Federal Foreign Office)",
+          "travel_advice": "Travel advisory (German Federal Foreign Office, German only)",
           "earthquakes": "Earthquakes nearby",
           "country_info": "Country facts (emergency number, plug, tap water)"
         }

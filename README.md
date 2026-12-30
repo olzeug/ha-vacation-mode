@@ -50,7 +50,10 @@ integration is fully translated into English and German.
   both rename themselves to the current destination (e.g. *Weather Phuket*,
   *Local time Phuket*).
 - **Official travel advisories** — advisory level, summary and a link to the
-  source article from the German Federal Foreign Office.
+  source article from the German Federal Foreign Office (*Auswärtiges Amt*).
+  Entity names and advisory levels are translated into English and German; the
+  advisory text details (`title`, `country`, `summary`, `last_changes`, and
+  the linked article) are provided in German only.
 - **Country facts** — emergency numbers, plug types, mains voltage and tap
   water safety for 244 countries, bundled with the integration.
 - **Efficient by design** — reverse geocoding only runs on relevant movement,
@@ -126,11 +129,16 @@ and UV index are available as attributes on the `weather.*` entity.
 | `sensor.*_next_public_holiday_date` | Holidays | Nager.Date |
 | `binary_sensor.*_public_holiday_today` | Holidays | Nager.Date |
 | `sensor.*_exchange_rate` | Currency | ExchangeRate-API |
-| `sensor.*_travel_advisory`, `binary_sensor.*_travel_warning` (summary and link in the attributes) | Travel advisory | Auswärtiges Amt |
+| `sensor.*_travel_advisory`, `binary_sensor.*_travel_warning` (summary and link in the attributes)² | Travel advisory | Auswärtiges Amt |
 | `sensor.*_earthquakes_7_days` (strongest event is `events[0]` in the attributes) | Earthquakes | USGS |
 | `sensor.*_emergency_number`, `_plug_type`, `binary_sensor.*_tap_water` | Country facts | bundled data file |
 
 ¹ Disabled by default, enable it in the entity settings if you need it.
+
+² Entity names and advisory state labels are translated into English and German.
+The advisory text attributes (`title`, `country`, `summary`, `last_changes`) and
+the linked source page come directly from the German Federal Foreign Office and
+are available in German only.
 
 Marine data only exists near a coast; inland the module simply reports no
 data instead of failing.
@@ -166,9 +174,12 @@ what the 30 minute poll is for.
   [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)
   (max. 1 request per second, identifying `User-Agent`).
 - Holidays, exchange rate and travel advisory are cached per country.
-- A failing source sets its own values to unavailable and leaves the rest
-  untouched. The update only fails outright when the tracked person has no
-  coordinates at all.
+- A failing source is logged once at `WARNING` level (repeated failures stay
+  at `DEBUG` until the source recovers, which logs at `INFO`). Cached data is
+  kept if available — on travel advisory entities this sets `stale: true` and
+  `source_error` in the attributes; otherwise the affected entities become
+  `unavailable`. The rest of the integration stays unaffected. The update only
+  fails outright when the tracked person has no coordinates at all.
 
 ## Data sources
 
@@ -178,7 +189,7 @@ what the 30 minute poll is for.
 | [Nominatim / OpenStreetMap](https://nominatim.org/) | Country and city of the current position | ODbL, © OpenStreetMap contributors |
 | [Nager.Date](https://date.nager.at/) | Public holidays | free, ~110 countries |
 | [ExchangeRate-API](https://www.exchangerate-api.com/docs/free) | Exchange rates | free, no key, ~160 currencies |
-| [Auswärtiges Amt](https://www.auswaertiges-amt.de/de/ReiseUndSicherheit/reise-und-sicherheitshinweise) | Travel advisories | German Federal Foreign Office open data |
+| [Auswärtiges Amt](https://www.auswaertiges-amt.de/de/ReiseUndSicherheit/reise-und-sicherheitshinweise) | Travel advisories (German text) | German Federal Foreign Office open data |
 | [USGS](https://earthquake.usgs.gov/fdsnws/event/1/) | Earthquakes within 500 km, last 7 days | public domain |
 
 `custom_components/vacation_mode/data/countries.yaml` bundles emergency

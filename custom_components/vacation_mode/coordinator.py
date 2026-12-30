@@ -93,6 +93,7 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
         self._cache: dict[str, _CacheEntry] = {}
         self._geocoded_at: tuple[float, float] | None = None
         self._last_location: tuple[float, float] | None = None
+        self._failing_sources: set[str] = set()
         self._user_agent: str = api.DEFAULT_USER_AGENT
 
     @property
@@ -232,16 +233,30 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
         try:
             value = await factory()
         except VacationModeApiError as err:
-            _LOGGER.debug("Source %s failed: %s", name, err)
             errors[name] = str(err)
-            if cached is not None and cached.key == cache_key:
+            reusing_cache = cached is not None and cached.key == cache_key
+            if name not in self._failing_sources:
+                self._failing_sources.add(name)
+                if reusing_cache:
+                    _LOGGER.warning(
+                        "Source %s failed, reusing cached data: %s", name, err
+                    )
+                else:
+                    _LOGGER.warning("Source %s failed: %s", name, err)
+            else:
+                _LOGGER.debug("Source %s still failing: %s", name, err)
+            if reusing_cache:
                 return cached.value
             return fallback
         except Exception as err:  # noqa: BLE001 - never break other sources
+            self._failing_sources.add(name)
             _LOGGER.exception("Unexpected error in source %s", name)
             errors[name] = str(err)
             return fallback
 
+        if name in self._failing_sources:
+            self._failing_sources.discard(name)
+            _LOGGER.info("Source %s recovered", name)
         if ttl is not None and cache_key is not None:
             self._cache[name] = _CacheEntry(cache_key, now + ttl, value)
         return value
