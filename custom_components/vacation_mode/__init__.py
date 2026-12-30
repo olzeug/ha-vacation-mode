@@ -9,6 +9,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN
 from .coordinator import VacationModeConfigEntry, VacationModeCoordinator
+from .frontend import async_register_frontend
 from .services import async_setup_services
 
 PLATFORMS: list[Platform] = [
@@ -21,8 +22,9 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the actions, which exist independently of the entries."""
+    """Register the actions and frontend cards, independent of entries."""
     async_setup_services(hass)
+    await async_register_frontend(hass)
     return True
 
 
