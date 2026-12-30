@@ -36,6 +36,23 @@ class VacationModeBinarySensorDescription(BinarySensorEntityDescription):
     available_fn: Callable[[VacationModeData], bool] = lambda data: True
 
 
+def _travel_warning_attributes(data: VacationModeData) -> Mapping[str, Any] | None:
+    """Details of the travel warning, flagging stale cached data on errors."""
+    if data.advisory is None:
+        return None
+    attrs: dict[str, Any] = {
+        "level": data.advisory.level,
+        "title": data.advisory.title,
+        "summary": data.advisory.summary,
+        "last_changes": data.advisory.last_changes,
+        "url": data.advisory.url,
+    }
+    if (error := data.errors.get("advisory")) is not None:
+        attrs["stale"] = True
+        attrs["source_error"] = error
+    return attrs
+
+
 BINARY_SENSORS: tuple[VacationModeBinarySensorDescription, ...] = (
     VacationModeBinarySensorDescription(
         key="holiday_today",
@@ -77,17 +94,7 @@ BINARY_SENSORS: tuple[VacationModeBinarySensorDescription, ...] = (
             data.advisory.level != ADVISORY_NONE if data.advisory else None
         ),
         available_fn=lambda data: data.advisory is not None,
-        attributes_fn=lambda data: (
-            {
-                "level": data.advisory.level,
-                "title": data.advisory.title,
-                "summary": data.advisory.summary,
-                "last_changes": data.advisory.last_changes,
-                "url": data.advisory.url,
-            }
-            if data.advisory
-            else None
-        ),
+        attributes_fn=_travel_warning_attributes,
     ),
 )
 

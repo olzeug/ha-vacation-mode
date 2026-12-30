@@ -86,3 +86,36 @@ async def test_options_flow_updates_modules(
     options = config_entry.options
     assert options[CONF_HOME_CURRENCY] == "USD"
     assert options[CONF_MODULES][MODULE_MARINE] is False
+
+
+async def test_flow_rejects_invalid_currency(
+    hass: HomeAssistant, set_states: None
+) -> None:
+    """Invalid ISO 4217 codes show a form error instead of being saved."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_PERSON_ENTITY: PERSON_ENTITY, CONF_HOME_CURRENCY: "EURO"},
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["errors"] == {CONF_HOME_CURRENCY: "invalid_currency"}
+
+
+@pytest.mark.usefixtures("setup_integration")
+async def test_options_flow_rejects_invalid_currency(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Invalid currency codes are rejected in the options flow too."""
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {CONF_HOME_CURRENCY: "12", **DEFAULT_MODULES},
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"
+    assert result["errors"] == {CONF_HOME_CURRENCY: "invalid_currency"}

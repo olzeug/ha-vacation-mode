@@ -7,7 +7,7 @@ import logging
 
 from homeassistant.const import ATTR_AREA_ID, ATTR_DEVICE_ID, ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -39,7 +39,11 @@ def _targeted_entry_ids(hass: HomeAssistant, call: ServiceCall) -> set[str] | No
     entry_ids: set[str] = set()
     for device_id in devices:
         if (device := device_registry.async_get(device_id)) is not None:
-            entry_ids.update(device.config_entries)
+            if hasattr(device, "config_entry_id"):
+                if device.config_entry_id is not None:
+                    entry_ids.add(device.config_entry_id)
+            else:
+                entry_ids.update(device.config_entries)
     for entity_id in entities:
         entry = entity_registry.async_get(entity_id)
         if entry is not None and entry.config_entry_id is not None:
@@ -75,6 +79,19 @@ async def _async_refresh(call: ServiceCall) -> None:
     await asyncio.gather(
         *(entry.runtime_data.async_force_refresh() for entry in entries)
     )
+    missing = [
+        entry.runtime_data.person_entity_id
+        for entry in entries
+        if (data := entry.runtime_data.data) is None
+        or data.latitude is None
+        or data.longitude is None
+    ]
+    if missing:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="no_coordinates",
+            translation_placeholders={"entities": ", ".join(missing)},
+        )
 
 
 @callback

@@ -68,6 +68,7 @@ async def test_hourly_forecast(hass: HomeAssistant) -> None:
 
     assert len(forecast) == 24
     assert forecast[0]["datetime"] == "2026-07-31T00:00:00+07:00"
+    assert forecast[0]["condition"] == "clear-night"
     assert forecast[0]["temperature"] == 27.0
     assert forecast[0]["humidity"] == 80
 

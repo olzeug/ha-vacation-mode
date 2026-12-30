@@ -2,3 +2,5 @@ refresh:
   target:
     entity:
       integration: vacation_mode
+    device:
+      integration: vacation_mode

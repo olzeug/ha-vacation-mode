@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from aioresponses import aioresponses
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.setup import async_setup_component
 import pytest
@@ -13,7 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.vacation_mode.const import DOMAIN, SERVICE_REFRESH
 
 from . import payloads
-from .conftest import register_sources
+from .conftest import PERSON_ENTITY, register_sources
 
 
 def _request_count(mocked: aioresponses, needle: str) -> int:
@@ -122,3 +122,20 @@ async def test_refresh_without_a_loaded_entry(hass: HomeAssistant) -> None:
 
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, SERVICE_REFRESH, blocking=True)
+
+
+async def test_refresh_reports_missing_coordinates(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+) -> None:
+    """Calling refresh without coordinates raises a translated error."""
+    hass.states.async_set(PERSON_ENTITY, "unknown", {})
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(DOMAIN, SERVICE_REFRESH, blocking=True)
+
+    assert err.value.translation_key == "no_coordinates"
+    assert err.value.translation_placeholders == {"entities": PERSON_ENTITY}

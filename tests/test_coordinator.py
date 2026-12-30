@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+import logging
+
 from aioresponses import aioresponses
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.vacation_mode.const import (
+    ADVISORY_NONE,
     ADVISORY_SITUATION,
     LOCATION_CHANGE_THRESHOLD_M,
+    TTL_TRAVEL_ADVICE,
 )
 
 from . import payloads
@@ -222,3 +229,286 @@ async def test_large_movement_triggers_refresh(
 
     assert coordinator.last_update_success
     assert coordinator.data.latitude == pytest.approx(payloads.LATITUDE + degrees)
+
+
+async def test_large_movement_drops_stale_location_fallbacks(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+) -> None:
+    """After moving far away, failed sources must not reuse the old location's data."""
+    with aioresponses() as mocked:
+        register_sources(mocked)
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    coordinator = config_entry.runtime_data
+    assert coordinator.data.weather is not None
+    assert coordinator.data.air_quality is not None
+    assert coordinator.data.earthquakes is not None
+
+    degrees = (LOCATION_CHANGE_THRESHOLD_M / 111_000) * 3
+    hass.states.async_set(
+        PERSON_ENTITY,
+        "not_home",
+        {
+            "latitude": payloads.LATITUDE + degrees,
+            "longitude": payloads.LONGITUDE,
+        },
+    )
+    with aioresponses() as mocked:
+        register_sources(mocked, failing={"forecast", "air_quality", "earthquakes"})
+        await coordinator.async_refresh()
+
+    data = coordinator.data
+    assert "weather" in data.errors
+    assert "air_quality" in data.errors
+    assert "earthquakes" in data.errors
+    assert data.weather is None
+    assert data.air_quality is None
+    assert data.earthquakes is None
+
+
+async def test_home_state_falls_back_to_home_zone_coordinates(
+    hass: HomeAssistant,
+    mock_sources: aioresponses,
+    config_entry: MockConfigEntry,
+) -> None:
+    """A person marked home without GPS attributes uses zone.home coordinates."""
+    hass.states.async_set(
+        "zone.home",
+        "zoning",
+        {"latitude": 52.52, "longitude": 13.405},
+    )
+    hass.states.async_set(PERSON_ENTITY, "home", {"in_zones": ["zone.home"]})
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    data = config_entry.runtime_data.data
+    assert data.latitude == pytest.approx(52.52)
+    assert data.longitude == pytest.approx(13.405)
+    assert data.distance_home == 0.0
+    assert data.weather is not None
+
+
+async def test_named_zone_falls_back_via_in_zones_and_name(
+    hass: HomeAssistant,
+    mock_sources: aioresponses,
+    config_entry: MockConfigEntry,
+) -> None:
+    """A person in a non-home zone without GPS attributes uses that zone's coords."""
+    hass.states.async_set(
+        "zone.work",
+        "zoning",
+        {"friendly_name": "Work", "latitude": 48.137, "longitude": 11.576},
+    )
+    # First via in_zones
+    hass.states.async_set(PERSON_ENTITY, "Work", {"in_zones": ["zone.work"]})
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    coordinator = config_entry.runtime_data
+    assert coordinator.data.latitude == pytest.approx(48.137)
+    assert coordinator.data.longitude == pytest.approx(11.576)
+
+    # Without in_zones, fallback matches zone friendly name
+    hass.states.async_set(PERSON_ENTITY, "Work", {})
+    await coordinator.async_refresh()
+    assert coordinator.data.latitude == pytest.approx(48.137)
+    assert coordinator.data.longitude == pytest.approx(11.576)
+
+
+async def test_source_failure_logs_warning_once_and_info_on_recovery(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Rate-limit failure warnings per source and log recovery at INFO."""
+    caplog.set_level(logging.DEBUG, logger="custom_components.vacation_mode")
+    with aioresponses() as mocked:
+        register_sources(mocked, failing={"advisory"})
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    coordinator = config_entry.runtime_data
+    assert (
+        hass.states.get("sensor.vacation_mode_traveller_travel_advisory").state
+        == "unavailable"
+    )
+    assert (
+        hass.states.get("binary_sensor.vacation_mode_traveller_travel_warning").state
+        == "unavailable"
+    )
+    warnings = [
+        record
+        for record in caplog.records
+        if record.levelno == logging.WARNING and "advisory" in record.message
+    ]
+    assert len(warnings) == 1
+
+    # Second consecutive failure stays at DEBUG, no duplicate WARNING.
+    caplog.clear()
+    with aioresponses() as mocked:
+        register_sources(mocked, failing={"advisory"})
+        await coordinator.async_refresh()
+
+    assert not any(
+        record.levelno == logging.WARNING and "advisory" in record.message
+        for record in caplog.records
+    )
+    assert any(
+        record.levelno == logging.DEBUG
+        and "advisory" in record.message
+        and "still failing" in record.message
+        for record in caplog.records
+    )
+
+    # Recovery clears the failure flag and logs at INFO.
+    caplog.clear()
+    with aioresponses() as mocked:
+        register_sources(mocked)
+        await coordinator.async_refresh()
+
+    assert any(
+        record.levelno == logging.INFO
+        and "advisory" in record.message
+        and "recovered" in record.message
+        for record in caplog.records
+    )
+    assert (
+        hass.states.get("sensor.vacation_mode_traveller_travel_advisory").state
+        == ADVISORY_SITUATION
+    )
+
+
+async def test_advisory_failure_reuses_cache_and_marks_stale(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """When an expired advisory fails to refresh, keep cached data and flag it."""
+    caplog.set_level(logging.WARNING, logger="custom_components.vacation_mode")
+    with aioresponses() as mocked:
+        register_sources(mocked)
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    coordinator = config_entry.runtime_data
+    freezer.move_to(dt_util.utcnow() + TTL_TRAVEL_ADVICE + timedelta(minutes=1))
+
+    caplog.clear()
+    with aioresponses() as mocked:
+        register_sources(mocked, failing={"advisory"})
+        await coordinator.async_refresh()
+
+    data = coordinator.data
+    assert "advisory" in data.errors
+    assert data.advisory is not None
+    assert data.advisory.level == ADVISORY_SITUATION
+
+    advisory_state = hass.states.get("sensor.vacation_mode_traveller_travel_advisory")
+    assert advisory_state.state == ADVISORY_SITUATION
+    assert advisory_state.attributes["stale"] is True
+    assert "source_error" in advisory_state.attributes
+
+    warning_state = hass.states.get(
+        "binary_sensor.vacation_mode_traveller_travel_warning"
+    )
+    assert warning_state.state == "on"
+    assert warning_state.attributes["stale"] is True
+    assert "source_error" in warning_state.attributes
+
+    assert any(
+        record.levelno == logging.WARNING
+        and "advisory" in record.message
+        and "cached" in record.message
+        for record in caplog.records
+    )
+
+    # Once the source recovers, stale/source_error attributes disappear.
+    with aioresponses() as mocked:
+        register_sources(mocked)
+        await coordinator.async_refresh()
+
+    advisory_state = hass.states.get("sensor.vacation_mode_traveller_travel_advisory")
+    assert "stale" not in advisory_state.attributes
+    assert "source_error" not in advisory_state.attributes
+
+
+async def test_germany_reports_no_advisory_without_warning(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Germany has no Foreign Office advisory and must not log a failure warning."""
+    caplog.set_level(logging.WARNING, logger="custom_components.vacation_mode")
+    germany_place = {
+        **payloads.NOMINATIM,
+        "address": {
+            "city": "Berlin",
+            "state": "Berlin",
+            "country": "Deutschland",
+            "country_code": "de",
+        },
+        "display_name": "Berlin, Deutschland",
+    }
+    with aioresponses() as mocked:
+        mocked.get(URLS["geocode"], payload=germany_place, repeat=True)
+        register_sources(mocked, failing={"advisory"})
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    data = config_entry.runtime_data.data
+    assert "advisory" not in data.errors
+    assert data.advisory is not None
+    assert data.advisory.level == ADVISORY_NONE
+    assert (
+        hass.states.get("sensor.vacation_mode_traveller_travel_advisory").state
+        == ADVISORY_NONE
+    )
+    assert (
+        hass.states.get("binary_sensor.vacation_mode_traveller_travel_warning").state
+        == "off"
+    )
+    assert not any(
+        record.levelno == logging.WARNING and "advisory" in record.message
+        for record in caplog.records
+    )
+
+
+async def test_missing_advisory_entry_is_not_a_source_error(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A valid AA payload without an entry for the country logs no warning."""
+    caplog.set_level(logging.WARNING, logger="custom_components.vacation_mode")
+    with aioresponses() as mocked:
+        mocked.get(URLS["advisory"], payload={"response": {}}, repeat=True)
+        register_sources(mocked)
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    data = config_entry.runtime_data.data
+    assert "advisory" not in data.errors
+    assert data.advisory is None
+    assert (
+        hass.states.get("sensor.vacation_mode_traveller_travel_advisory").state
+        == "unavailable"
+    )
+    assert not any(
+        record.levelno == logging.WARNING and "advisory" in record.message
+        for record in caplog.records
+    )

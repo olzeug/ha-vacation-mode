@@ -5,11 +5,11 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, date, datetime, timedelta, timezone
 import html
-import json
 import logging
-from pathlib import Path
 import re
+import time
 from typing import Any
+from weakref import WeakKeyDictionary
 
 import aiohttp
 from aiohttp import ClientSession
@@ -50,20 +50,7 @@ TRAVEL_ADVICE_PAGE_URL = "https://www.auswaertiges-amt.de/de/ReiseUndSicherheit"
 USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
 
 
-def _get_integration_version() -> str:
-    """Read the version from manifest.json so it never drifts out of sync."""
-    manifest_path = Path(__file__).parent / "manifest.json"
-    try:
-        with manifest_path.open(encoding="utf-8") as manifest_file:
-            return json.load(manifest_file)["version"]
-    except (OSError, KeyError, json.JSONDecodeError):
-        return "unknown"
-
-
-USER_AGENT = (
-    f"ha-vacation-mode/{_get_integration_version()} "
-    "(+https://github.com/olzeug/ha-vacation-mode)"
-)
+DEFAULT_USER_AGENT = "ha-vacation-mode (+https://github.com/olzeug/ha-vacation-mode)"
 
 CURRENT_FIELDS = (
     "temperature_2m",
@@ -78,6 +65,7 @@ CURRENT_FIELDS = (
     "wind_direction_10m",
     "wind_gusts_10m",
     "uv_index",
+    "is_day",
 )
 HOURLY_FIELDS = (
     "temperature_2m",
@@ -91,6 +79,7 @@ HOURLY_FIELDS = (
     "wind_direction_10m",
     "wind_gusts_10m",
     "uv_index",
+    "is_day",
 )
 DAILY_FIELDS = (
     "weather_code",
@@ -143,8 +132,20 @@ _ADVISORY_LOOSE_PUNCTUATION = re.compile(r"\s+([,.;:!?])")
 
 # Nominatim's usage policy allows at most one request per second.
 NOMINATIM_MIN_INTERVAL = 1.0
-_nominatim_lock = asyncio.Lock()
+_nominatim_locks: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+    WeakKeyDictionary()
+)
 _nominatim_last_call = 0.0
+
+
+def _get_nominatim_lock() -> asyncio.Lock:
+    """Return the Nominatim rate-limit lock bound to the running event loop."""
+    loop = asyncio.get_running_loop()
+    lock = _nominatim_locks.get(loop)
+    if lock is None:
+        lock = asyncio.Lock()
+        _nominatim_locks[loop] = lock
+    return lock
 
 
 class VacationModeApiError(Exception):
@@ -266,6 +267,7 @@ async def async_get_forecast(
             "native_wind_speed": _at(payload, "hourly", "wind_speed_10m", index),
             "native_wind_gust_speed": _at(payload, "hourly", "wind_gusts_10m", index),
             "wind_bearing": _at(payload, "hourly", "wind_direction_10m", index),
+            "is_day": _at(payload, "hourly", "is_day", index),
         }
         for index, stamp in enumerate(hourly_times)
     ]
@@ -340,13 +342,18 @@ async def async_get_marine(
 
 
 async def async_reverse_geocode(
-    session: ClientSession, latitude: float, longitude: float, language: str
+    session: ClientSession,
+    latitude: float,
+    longitude: float,
+    language: str,
+    user_agent: str | None = None,
 ) -> Place:
     """Resolve coordinates to a place using Nominatim."""
     global _nominatim_last_call  # noqa: PLW0603
 
-    async with _nominatim_lock:
-        elapsed = asyncio.get_running_loop().time() - _nominatim_last_call
+    lock = _get_nominatim_lock()
+    async with lock:
+        elapsed = time.monotonic() - _nominatim_last_call
         if elapsed < NOMINATIM_MIN_INTERVAL:
             await asyncio.sleep(NOMINATIM_MIN_INTERVAL - elapsed)
         try:
@@ -360,10 +367,10 @@ async def async_reverse_geocode(
                     "zoom": 10,
                     "accept-language": language,
                 },
-                {"User-Agent": USER_AGENT},
+                {"User-Agent": user_agent or DEFAULT_USER_AGENT},
             )
         finally:
-            _nominatim_last_call = asyncio.get_running_loop().time()
+            _nominatim_last_call = time.monotonic()
 
     if not isinstance(payload, dict) or "address" not in payload:
         raise VacationModeApiError("Nominatim returned an unexpected payload")
@@ -499,8 +506,24 @@ async def _async_advisory_details(
 
 async def async_get_travel_advice(
     session: ClientSession, country_code: str, iso3: str | None
-) -> TravelAdvisory:
-    """Fetch the German Federal Foreign Office advisory for a country."""
+) -> TravelAdvisory | None:
+    """Fetch the German Federal Foreign Office advisory for a country.
+
+    Germany itself has no foreign travel advisory and is reported as
+    ``ADVISORY_NONE`` without querying the endpoint. Other territories missing
+    from a valid response return ``None`` rather than failing as a source error.
+    """
+    if country_code.upper() == "DE":
+        return TravelAdvisory(
+            level=ADVISORY_NONE,
+            title=None,
+            country_name="Deutschland",
+            summary=None,
+            last_changes=None,
+            last_modified=None,
+            url=None,
+        )
+
     payload = await _fetch_json(session, TRAVEL_ADVICE_URL)
     response = payload.get("response") if isinstance(payload, dict) else None
     if not isinstance(response, dict):
@@ -539,7 +562,8 @@ async def async_get_travel_advice(
             url=f"{TRAVEL_ADVICE_PAGE_URL}/{content_id}",
         )
 
-    raise VacationModeApiError(f"No travel advice entry for {country_code}")
+    _LOGGER.debug("No travel advice entry for %s", country_code)
+    return None
 
 
 async def async_get_earthquakes(

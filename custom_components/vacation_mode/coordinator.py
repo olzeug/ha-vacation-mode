@@ -13,13 +13,22 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_LATITUDE,
     ATTR_LONGITUDE,
+    STATE_HOME,
+    STATE_NOT_HOME,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
 )
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 from homeassistant.util.location import distance as location_distance
 
@@ -84,6 +93,8 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
         self._cache: dict[str, _CacheEntry] = {}
         self._geocoded_at: tuple[float, float] | None = None
         self._last_location: tuple[float, float] | None = None
+        self._failing_sources: set[str] = set()
+        self._user_agent: str = api.DEFAULT_USER_AGENT
 
     @property
     def person_entity_id(self) -> str:
@@ -105,7 +116,12 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
         )
 
     async def _async_setup(self) -> None:
-        """Register the state listeners before the first refresh."""
+        """Load integration metadata and register state listeners."""
+        integration = await async_get_integration(self.hass, DOMAIN)
+        self._user_agent = (
+            f"ha-vacation-mode/{integration.version} "
+            "(+https://github.com/olzeug/ha-vacation-mode)"
+        )
         self.config_entry.async_on_unload(
             async_track_state_change_event(
                 self.hass, [self.person_entity_id], self._handle_person_change
@@ -114,10 +130,9 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
 
     # -- location helpers ---------------------------------------------------
 
-    def _current_location(self) -> tuple[float, float] | None:
-        """Read the coordinates of the tracked person."""
-        state = self.hass.states.get(self.person_entity_id)
-        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+    def _coordinates(self, state: State | None) -> tuple[float, float] | None:
+        """Read latitude/longitude attributes from a state."""
+        if state is None:
             return None
         latitude = state.attributes.get(ATTR_LATITUDE)
         longitude = state.attributes.get(ATTR_LONGITUDE)
@@ -125,13 +140,40 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
             return None
         return float(latitude), float(longitude)
 
+    def _zone_location(self, state: State) -> tuple[float, float] | None:
+        """Resolve coordinates from the person's active zone."""
+        if state.state == STATE_HOME:
+            return self._home_location()
+
+        for zone_entity_id in state.attributes.get("in_zones") or ():
+            if (
+                coords := self._coordinates(self.hass.states.get(zone_entity_id))
+            ) is not None:
+                return coords
+
+        if state.state != STATE_NOT_HOME:
+            for zone_state in self.hass.states.async_all("zone"):
+                if (
+                    zone_state.name == state.state
+                    and (coords := self._coordinates(zone_state)) is not None
+                ):
+                    return coords
+
+        return None
+
+    def _current_location(self) -> tuple[float, float] | None:
+        """Read the coordinates of the tracked person, falling back to their zone."""
+        state = self.hass.states.get(self.person_entity_id)
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        if (coords := self._coordinates(state)) is not None:
+            return coords
+        return self._zone_location(state)
+
     def _home_location(self) -> tuple[float, float] | None:
         """Read the coordinates of zone.home, falling back to the HA config."""
-        if (state := self.hass.states.get("zone.home")) is not None:
-            latitude = state.attributes.get(ATTR_LATITUDE)
-            longitude = state.attributes.get(ATTR_LONGITUDE)
-            if latitude is not None and longitude is not None:
-                return float(latitude), float(longitude)
+        if (coords := self._coordinates(self.hass.states.get("zone.home"))) is not None:
+            return coords
         config = self.hass.config
         if config.latitude is None or config.longitude is None:
             return None
@@ -191,19 +233,40 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
         try:
             value = await factory()
         except VacationModeApiError as err:
-            _LOGGER.debug("Source %s failed: %s", name, err)
             errors[name] = str(err)
-            if cached is not None and cached.key == cache_key:
+            reusing_cache = cached is not None and cached.key == cache_key
+            if name not in self._failing_sources:
+                self._failing_sources.add(name)
+                if reusing_cache:
+                    _LOGGER.warning(
+                        "Source %s failed, reusing cached data: %s", name, err
+                    )
+                else:
+                    _LOGGER.warning("Source %s failed: %s", name, err)
+            else:
+                _LOGGER.debug("Source %s still failing: %s", name, err)
+            if reusing_cache:
                 return cached.value
             return fallback
         except Exception as err:  # noqa: BLE001 - never break other sources
+            self._failing_sources.add(name)
             _LOGGER.exception("Unexpected error in source %s", name)
             errors[name] = str(err)
             return fallback
 
+        if name in self._failing_sources:
+            self._failing_sources.discard(name)
+            _LOGGER.info("Source %s recovered", name)
         if ttl is not None and cache_key is not None:
             self._cache[name] = _CacheEntry(cache_key, now + ttl, value)
         return value
+
+    def _is_near_last_location(self, latitude: float, longitude: float) -> bool:
+        """Return whether coordinates are still within the movement threshold."""
+        if self._last_location is None:
+            return False
+        moved = location_distance(latitude, longitude, *self._last_location)
+        return moved is not None and moved <= LOCATION_CHANGE_THRESHOLD_M
 
     async def _async_place(
         self, latitude: float, longitude: float, errors: dict[str, str]
@@ -217,15 +280,22 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
             if moved is not None and moved <= LOCATION_CHANGE_THRESHOLD_M and fresh:
                 return previous
 
+        fallback = (
+            previous if self._is_near_last_location(latitude, longitude) else None
+        )
         place = await self._async_source(
             "geocode",
             lambda: api.async_reverse_geocode(
-                self._session, latitude, longitude, self.hass.config.language
+                self._session,
+                latitude,
+                longitude,
+                self.hass.config.language,
+                user_agent=self._user_agent,
             ),
             errors,
             cache_key=f"{latitude:.3f},{longitude:.3f}",
             ttl=TTL_GEOCODE,
-            fallback=previous,
+            fallback=fallback,
         )
         if place is not None and "geocode" not in errors:
             self._geocoded_at = (latitude, longitude)
@@ -271,6 +341,9 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
         )
 
         modules = self.modules
+        keep_previous = self.data is not None and self._is_near_last_location(
+            latitude, longitude
+        )
         data.place = await self._async_place(latitude, longitude, errors)
         country_code = data.place.country_code if data.place else None
         if country_code:
@@ -283,14 +356,16 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
                 "weather",
                 lambda: api.async_get_forecast(self._session, latitude, longitude),
                 errors,
-                fallback=self.data.weather if self.data else None,
+                fallback=self.data.weather if keep_previous and self.data else None,
             )
         if modules.get(MODULE_AIR_QUALITY):
             tasks["air_quality"] = self._async_source(
                 "air_quality",
                 lambda: api.async_get_air_quality(self._session, latitude, longitude),
                 errors,
-                fallback=self.data.air_quality if self.data else None,
+                fallback=(
+                    self.data.air_quality if keep_previous and self.data else None
+                ),
             )
         if modules.get(MODULE_MARINE):
             tasks["marine"] = self._async_source(
@@ -303,7 +378,9 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
                 "earthquakes",
                 lambda: api.async_get_earthquakes(self._session, latitude, longitude),
                 errors,
-                fallback=self.data.earthquakes if self.data else None,
+                fallback=(
+                    self.data.earthquakes if keep_previous and self.data else None
+                ),
             )
         if modules.get(MODULE_HOLIDAYS) and country_code:
             tasks["holidays"] = self._async_source(

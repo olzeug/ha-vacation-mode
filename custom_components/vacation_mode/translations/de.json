@@ -28,6 +28,9 @@
         }
       }
     },
+    "error": {
+      "invalid_currency": "Gib einen dreistelligen ISO-4217-Währungscode ein, z. B. EUR."
+    },
     "abort": {
       "already_configured": "Diese Person wird bereits getrackt."
     }
@@ -48,6 +51,9 @@
           "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser)"
         }
       }
+    },
+    "error": {
+      "invalid_currency": "Gib einen dreistelligen ISO-4217-Währungscode ein, z. B. EUR."
     }
   },
   "services": {
@@ -62,6 +68,9 @@
     },
     "no_target_match": {
       "message": "Das gewählte Ziel gehört zu keinem geladenen Urlaubsmodus-Eintrag."
+    },
+    "no_coordinates": {
+      "message": "Für {entities} sind aktuell keine Koordinaten verfügbar."
     }
   },
   "entity": {
