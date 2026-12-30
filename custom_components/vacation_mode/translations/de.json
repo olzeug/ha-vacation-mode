@@ -22,9 +22,10 @@
           "marine": "Wassertemperatur und Wellen",
           "holidays": "Feiertage",
           "currency": "Wechselkurs",
-          "travel_advice": "Sicherheitshinweise (Auswärtiges Amt)",
+          "travel_advice": "Sicherheitshinweise",
           "earthquakes": "Erdbeben in der Umgebung",
-          "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser)"
+          "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser)",
+          "travel_advice_source": "Quelle für Sicherheitshinweise"
         }
       }
     },
@@ -46,14 +47,23 @@
           "marine": "Wassertemperatur und Wellen",
           "holidays": "Feiertage",
           "currency": "Wechselkurs",
-          "travel_advice": "Sicherheitshinweise (Auswärtiges Amt)",
+          "travel_advice": "Sicherheitshinweise",
           "earthquakes": "Erdbeben in der Umgebung",
-          "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser)"
+          "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser)",
+          "travel_advice_source": "Quelle für Sicherheitshinweise"
         }
       }
     },
     "error": {
       "invalid_currency": "Gib einen dreistelligen ISO-4217-Währungscode ein, z. B. EUR."
+    }
+  },
+  "selector": {
+    "travel_advice_source": {
+      "options": {
+        "auswaertiges_amt": "Auswärtiges Amt (Deutsch)",
+        "uk_fcdo": "UK FCDO (Englisch)"
+      }
     }
   },
   "services": {

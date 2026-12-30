@@ -79,7 +79,7 @@ class CurrencyInfo:
 
 @dataclass(slots=True)
 class TravelAdvisory:
-    """Travel advisory published by the German Federal Foreign Office."""
+    """Travel advisory from Auswärtiges Amt or the UK FCDO."""
 
     level: str
     title: str | None

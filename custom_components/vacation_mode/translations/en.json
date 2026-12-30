@@ -22,9 +22,10 @@
           "marine": "Water temperature and waves",
           "holidays": "Public holidays",
           "currency": "Exchange rate",
-          "travel_advice": "Travel advisory (German Federal Foreign Office, German only)",
+          "travel_advice": "Travel advisory",
           "earthquakes": "Earthquakes nearby",
-          "country_info": "Country facts (emergency number, plug, tap water)"
+          "country_info": "Country facts (emergency number, plug, tap water)",
+          "travel_advice_source": "Travel advisory source"
         }
       }
     },
@@ -46,14 +47,23 @@
           "marine": "Water temperature and waves",
           "holidays": "Public holidays",
           "currency": "Exchange rate",
-          "travel_advice": "Travel advisory (German Federal Foreign Office, German only)",
+          "travel_advice": "Travel advisory",
           "earthquakes": "Earthquakes nearby",
-          "country_info": "Country facts (emergency number, plug, tap water)"
+          "country_info": "Country facts (emergency number, plug, tap water)",
+          "travel_advice_source": "Travel advisory source"
         }
       }
     },
     "error": {
       "invalid_currency": "Enter a 3-letter ISO 4217 currency code, for example EUR."
+    }
+  },
+  "selector": {
+    "travel_advice_source": {
+      "options": {
+        "auswaertiges_amt": "Auswärtiges Amt (German)",
+        "uk_fcdo": "UK FCDO (English)"
+      }
     }
   },
   "services": {

@@ -50,10 +50,10 @@ integration is fully translated into English and German.
   both rename themselves to the current destination (e.g. *Weather Phuket*,
   *Local time Phuket*).
 - **Official travel advisories** — advisory level, summary and a link to the
-  source article from the German Federal Foreign Office (*Auswärtiges Amt*).
-  Entity names and advisory levels are translated into English and German; the
-  advisory text details (`title`, `country`, `summary`, `last_changes`, and
-  the linked article) are provided in German only.
+  source article from either the German Federal Foreign Office (*Auswärtiges
+  Amt*, German text) or the UK Foreign, Commonwealth & Development Office
+  (FCDO, English text). Choose your preferred source during setup or in the
+  integration options.
 - **Country facts** — emergency numbers, plug types, mains voltage and tap
   water safety for 244 countries, bundled with the integration.
 - **Efficient by design** — reverse geocoding only runs on relevant movement,
@@ -97,8 +97,9 @@ The config flow has two steps:
 
 1. **Person** — the `person` or `device_tracker` entity to follow, and your
    home currency (ISO 4217, default `EUR`).
-2. **Modules** — one checkbox per module. A disabled module is never queried
-   and creates no entities.
+2. **Modules** — one checkbox per module, plus the travel advisory source
+   (`Auswärtiges Amt` in German or `UK FCDO` in English). A disabled module is
+   never queried and creates no entities.
 
 Everything except the tracked person can be changed later through
 **Configure** on the integration entry.
@@ -129,7 +130,7 @@ and UV index are available as attributes on the `weather.*` entity.
 | `sensor.*_next_public_holiday_date` | Holidays | Nager.Date |
 | `binary_sensor.*_public_holiday_today` | Holidays | Nager.Date |
 | `sensor.*_exchange_rate` | Currency | ExchangeRate-API |
-| `sensor.*_travel_advisory`, `binary_sensor.*_travel_warning` (summary and link in the attributes)² | Travel advisory | Auswärtiges Amt |
+| `sensor.*_travel_advisory`, `binary_sensor.*_travel_warning` (summary and link in the attributes)² | Travel advisory | Auswärtiges Amt / UK FCDO |
 | `sensor.*_earthquakes_7_days` (strongest event is `events[0]` in the attributes) | Earthquakes | USGS |
 | `sensor.*_emergency_number`, `_plug_type`, `binary_sensor.*_tap_water` | Country facts | bundled data file |
 
@@ -137,8 +138,8 @@ and UV index are available as attributes on the `weather.*` entity.
 
 ² Entity names and advisory state labels are translated into English and German.
 The advisory text attributes (`title`, `country`, `summary`, `last_changes`) and
-the linked source page come directly from the German Federal Foreign Office and
-are available in German only.
+the linked source page are in the language of the selected source: German for
+Auswärtiges Amt, English for UK FCDO.
 
 Marine data only exists near a coast; inland the module simply reports no
 data instead of failing.
@@ -189,7 +190,8 @@ what the 30 minute poll is for.
 | [Nominatim / OpenStreetMap](https://nominatim.org/) | Country and city of the current position | ODbL, © OpenStreetMap contributors |
 | [Nager.Date](https://date.nager.at/) | Public holidays | free, ~110 countries |
 | [ExchangeRate-API](https://www.exchangerate-api.com/docs/free) | Exchange rates | free, no key, ~160 currencies |
-| [Auswärtiges Amt](https://www.auswaertiges-amt.de/de/ReiseUndSicherheit/reise-und-sicherheitshinweise) | Travel advisories (German text) | German Federal Foreign Office open data |
+| [Auswärtiges Amt](https://www.auswaertiges-amt.de/de/ReiseUndSicherheit/reise-und-sicherheitshinweise) | Travel advisories (German, default) | German Federal Foreign Office open data |
+| [UK FCDO](https://www.gov.uk/foreign-travel-advice) | Travel advisories (English, selectable) | Open Government Licence (GOV.UK Content API) |
 | [USGS](https://earthquake.usgs.gov/fdsnws/event/1/) | Earthquakes within 500 km, last 7 days | public domain |
 
 `custom_components/vacation_mode/data/countries.yaml` bundles emergency

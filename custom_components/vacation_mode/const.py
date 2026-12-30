@@ -16,8 +16,17 @@ SERVICE_REFRESH: Final = "refresh"
 CONF_PERSON_ENTITY: Final = "person_entity"
 CONF_HOME_CURRENCY: Final = "home_currency"
 CONF_MODULES: Final = "modules"
+CONF_TRAVEL_ADVICE_SOURCE: Final = "travel_advice_source"
 
 DEFAULT_HOME_CURRENCY: Final = "EUR"
+
+TRAVEL_ADVICE_SOURCE_DE: Final = "auswaertiges_amt"
+TRAVEL_ADVICE_SOURCE_UK: Final = "uk_fcdo"
+TRAVEL_ADVICE_SOURCES: Final = (
+    TRAVEL_ADVICE_SOURCE_DE,
+    TRAVEL_ADVICE_SOURCE_UK,
+)
+DEFAULT_TRAVEL_ADVICE_SOURCE: Final = TRAVEL_ADVICE_SOURCE_DE
 
 MODULE_WEATHER: Final = "weather"
 MODULE_AIR_QUALITY: Final = "air_quality"

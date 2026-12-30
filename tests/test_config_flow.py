@@ -12,9 +12,11 @@ from custom_components.vacation_mode.const import (
     CONF_HOME_CURRENCY,
     CONF_MODULES,
     CONF_PERSON_ENTITY,
+    CONF_TRAVEL_ADVICE_SOURCE,
     DEFAULT_MODULES,
     DOMAIN,
     MODULE_MARINE,
+    TRAVEL_ADVICE_SOURCE_UK,
 )
 
 from .conftest import PERSON_ENTITY
@@ -36,13 +38,19 @@ async def test_full_flow(hass: HomeAssistant, set_states: None) -> None:
     assert result["step_id"] == "modules"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {**DEFAULT_MODULES, MODULE_MARINE: False}
+        result["flow_id"],
+        {
+            **DEFAULT_MODULES,
+            MODULE_MARINE: False,
+            CONF_TRAVEL_ADVICE_SOURCE: TRAVEL_ADVICE_SOURCE_UK,
+        },
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Vacation Mode (Traveller)"
     assert result["data"] == {CONF_PERSON_ENTITY: PERSON_ENTITY}
     assert result["options"][CONF_HOME_CURRENCY] == "CHF"
+    assert result["options"][CONF_TRAVEL_ADVICE_SOURCE] == TRAVEL_ADVICE_SOURCE_UK
     assert result["options"][CONF_MODULES][MODULE_MARINE] is False
     assert result["result"].unique_id == PERSON_ENTITY
 
@@ -77,6 +85,7 @@ async def test_options_flow_updates_modules(
         result["flow_id"],
         {
             CONF_HOME_CURRENCY: "usd",
+            CONF_TRAVEL_ADVICE_SOURCE: TRAVEL_ADVICE_SOURCE_UK,
             **{**DEFAULT_MODULES, MODULE_MARINE: False},
         },
     )
@@ -85,6 +94,7 @@ async def test_options_flow_updates_modules(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     options = config_entry.options
     assert options[CONF_HOME_CURRENCY] == "USD"
+    assert options[CONF_TRAVEL_ADVICE_SOURCE] == TRAVEL_ADVICE_SOURCE_UK
     assert options[CONF_MODULES][MODULE_MARINE] is False
 
 
