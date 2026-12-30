@@ -68,6 +68,9 @@
     },
     "no_target_match": {
       "message": "The selected target does not belong to a loaded Vacation Mode entry."
+    },
+    "no_coordinates": {
+      "message": "No coordinates are available yet for {entities}."
     }
   },
   "entity": {

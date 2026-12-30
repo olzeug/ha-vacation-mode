@@ -13,10 +13,18 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_LATITUDE,
     ATTR_LONGITUDE,
+    STATE_HOME,
+    STATE_NOT_HOME,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
 )
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -121,10 +129,9 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
 
     # -- location helpers ---------------------------------------------------
 
-    def _current_location(self) -> tuple[float, float] | None:
-        """Read the coordinates of the tracked person."""
-        state = self.hass.states.get(self.person_entity_id)
-        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+    def _coordinates(self, state: State | None) -> tuple[float, float] | None:
+        """Read latitude/longitude attributes from a state."""
+        if state is None:
             return None
         latitude = state.attributes.get(ATTR_LATITUDE)
         longitude = state.attributes.get(ATTR_LONGITUDE)
@@ -132,13 +139,40 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
             return None
         return float(latitude), float(longitude)
 
+    def _zone_location(self, state: State) -> tuple[float, float] | None:
+        """Resolve coordinates from the person's active zone."""
+        if state.state == STATE_HOME:
+            return self._home_location()
+
+        for zone_entity_id in state.attributes.get("in_zones") or ():
+            if (
+                coords := self._coordinates(self.hass.states.get(zone_entity_id))
+            ) is not None:
+                return coords
+
+        if state.state != STATE_NOT_HOME:
+            for zone_state in self.hass.states.async_all("zone"):
+                if (
+                    zone_state.name == state.state
+                    and (coords := self._coordinates(zone_state)) is not None
+                ):
+                    return coords
+
+        return None
+
+    def _current_location(self) -> tuple[float, float] | None:
+        """Read the coordinates of the tracked person, falling back to their zone."""
+        state = self.hass.states.get(self.person_entity_id)
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        if (coords := self._coordinates(state)) is not None:
+            return coords
+        return self._zone_location(state)
+
     def _home_location(self) -> tuple[float, float] | None:
         """Read the coordinates of zone.home, falling back to the HA config."""
-        if (state := self.hass.states.get("zone.home")) is not None:
-            latitude = state.attributes.get(ATTR_LATITUDE)
-            longitude = state.attributes.get(ATTR_LONGITUDE)
-            if latitude is not None and longitude is not None:
-                return float(latitude), float(longitude)
+        if (coords := self._coordinates(self.hass.states.get("zone.home"))) is not None:
+            return coords
         config = self.hass.config
         if config.latitude is None or config.longitude is None:
             return None

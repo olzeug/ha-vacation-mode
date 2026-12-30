@@ -261,3 +261,54 @@ async def test_large_movement_drops_stale_location_fallbacks(
     assert data.weather is None
     assert data.air_quality is None
     assert data.earthquakes is None
+
+
+async def test_home_state_falls_back_to_home_zone_coordinates(
+    hass: HomeAssistant,
+    mock_sources: aioresponses,
+    config_entry: MockConfigEntry,
+) -> None:
+    """A person marked home without GPS attributes uses zone.home coordinates."""
+    hass.states.async_set(
+        "zone.home",
+        "zoning",
+        {"latitude": 52.52, "longitude": 13.405},
+    )
+    hass.states.async_set(PERSON_ENTITY, "home", {"in_zones": ["zone.home"]})
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    data = config_entry.runtime_data.data
+    assert data.latitude == pytest.approx(52.52)
+    assert data.longitude == pytest.approx(13.405)
+    assert data.distance_home == 0.0
+    assert data.weather is not None
+
+
+async def test_named_zone_falls_back_via_in_zones_and_name(
+    hass: HomeAssistant,
+    mock_sources: aioresponses,
+    config_entry: MockConfigEntry,
+) -> None:
+    """A person in a non-home zone without GPS attributes uses that zone's coords."""
+    hass.states.async_set(
+        "zone.work",
+        "zoning",
+        {"friendly_name": "Work", "latitude": 48.137, "longitude": 11.576},
+    )
+    # First via in_zones
+    hass.states.async_set(PERSON_ENTITY, "Work", {"in_zones": ["zone.work"]})
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    coordinator = config_entry.runtime_data
+    assert coordinator.data.latitude == pytest.approx(48.137)
+    assert coordinator.data.longitude == pytest.approx(11.576)
+
+    # Without in_zones, fallback matches zone friendly name
+    hass.states.async_set(PERSON_ENTITY, "Work", {})
+    await coordinator.async_refresh()
+    assert coordinator.data.latitude == pytest.approx(48.137)
+    assert coordinator.data.longitude == pytest.approx(11.576)

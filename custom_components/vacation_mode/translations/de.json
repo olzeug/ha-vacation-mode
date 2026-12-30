@@ -68,6 +68,9 @@
     },
     "no_target_match": {
       "message": "Das gewählte Ziel gehört zu keinem geladenen Urlaubsmodus-Eintrag."
+    },
+    "no_coordinates": {
+      "message": "Für {entities} sind aktuell keine Koordinaten verfügbar."
     }
   },
   "entity": {
