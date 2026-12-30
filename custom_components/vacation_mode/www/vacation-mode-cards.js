@@ -149,32 +149,30 @@
         view_details: "Länderinfos & Reise",
         view_alerts: "Sicherheit & Hinweise",
         view_empty: "Leer (selbst zusammenstellen)",
-        preset: "Vorlage (setzt Standardwerte)",
-        preset_helper: "Lädt eine Startkonfiguration für Kopfzeile und Bereiche. Danach kannst du jedes Element frei hinzufügen oder entfernen.",
-        header_style: "Kopfzeile",
-        header_avatar: "Avatar / Flagge + Titel",
-        header_status: "Sicherheits-Status (Ruhig / Warnung)",
-        header_none: "Keine Kopfzeile",
-        avatar_type: "Icon / Bild oben links",
-        avatar_flag: "Landesflagge (Standard)",
+        preset: "Vorlage",
+        preset_helper: "Setzt passende Standardwerte. Danach lässt sich alles frei anpassen.",
+        header_section: "Kopfzeile",
+        avatar_type: "Links (Icon / Bild)",
+        avatar_flag: "Landesflagge",
         avatar_icon_opt: "Eigenes Icon",
-        avatar_entity_opt: "Bild einer Entität",
+        avatar_entity_opt: "Entitätsbild",
         avatar_none: "Ausblenden",
-        avatar_icon: "Icon auswählen",
-        avatar_entity: "Entität für Bild (z. B. Person, Kamera)",
-        header_aside: "Statuswerte oben rechts (max. 2)",
-        header_aside_helper: "Maximal 2 Werte – werden immer angezeigt, wenn ausgewählt. Leer lassen zum Ausblenden.",
-        layout_sections: "Inhalte & Anordnung",
+        avatar_icon: "Icon",
+        avatar_entity: "Entität",
+        header_right_value: "Rechts oben (Zahl)",
+        header_right_chip: "Rechts unten (Chip)",
+        option_hidden: "— Ausblenden —",
+        layout_sections: "Inhalte",
         section_rows: "Status- & Hinweiszeilen",
-        section_rows_helper: "Zeigen automatisch nur aktive bzw. relevante Ereignisse an (ruhige Werte bleiben immer versteckt). Leer lassen zum Ausblenden.",
+        section_rows_helper: "Blendet ruhige/0-Werte automatisch aus.",
         section_chips: "Schnell-Chips",
-        section_chips_helper: "Kleine Pill-Badges unter den Hinweiszeilen. Leer lassen zum Ausblenden.",
-        chips_only_relevant: "Schnell-Chips nur bei relevanten Werten anzeigen",
-        chips_only_relevant_helper: "Blendet ruhige/0-Werte in den Schnell-Chips aus. Deaktivieren, um alle gewählten Chips immer anzuzeigen.",
-        section_bars: "Balkenanzeigen (Bars)",
-        section_bars_helper: "Feste Messwerte als segmentierte Balken – werden immer angezeigt. Leer lassen zum Ausblenden.",
+        section_chips_helper: "Kompakte Badges unter den Hinweiszeilen.",
+        chips_only_relevant: "Nur relevante Chips anzeigen",
+        chips_only_relevant_helper: "Versteckt ruhige/0-Werte in den Schnell-Chips.",
+        section_bars: "Balkenanzeigen",
+        section_bars_helper: "Immer sichtbar.",
         section_grid: "2-Spalten-Raster",
-        section_grid_helper: "Feste Detail-Werte im 2-Spalten-Raster – werden immer angezeigt. Leer lassen zum Ausblenden.",
+        section_grid_helper: "Immer sichtbar.",
         show_person_photo: "Personenfoto im Avatar anzeigen (falls vorhanden)",
         show_bars: "Balkenanzeigen (Range Bars) anzeigen",
         show_chips: "Schnell-Chips unten anzeigen",
@@ -334,32 +332,30 @@
         view_details: "Country Facts & Travel",
         view_alerts: "Safety & Alerts",
         view_empty: "Empty (build your own)",
-        preset: "Preset (sets defaults)",
-        preset_helper: "Loads a starter layout for header and sections. Afterwards you can freely add or remove any item anywhere.",
-        header_style: "Header style",
-        header_avatar: "Avatar / flag + title",
-        header_status: "Safety status (All clear / Alert)",
-        header_none: "No header",
-        avatar_type: "Top-left icon / image",
-        avatar_flag: "Country flag (default)",
+        preset: "Preset",
+        preset_helper: "Applies starter defaults. Everything can be customized afterwards.",
+        header_section: "Header",
+        avatar_type: "Left (icon / image)",
+        avatar_flag: "Country flag",
         avatar_icon_opt: "Custom icon",
         avatar_entity_opt: "Entity picture",
         avatar_none: "Hidden",
-        avatar_icon: "Choose icon",
-        avatar_entity: "Entity for image (e.g. person, camera)",
-        header_aside: "Top-right header values (max. 2)",
-        header_aside_helper: "Maximum of 2 values – always shown when selected. Leave empty to hide.",
-        layout_sections: "Content & sections",
+        avatar_icon: "Icon",
+        avatar_entity: "Entity",
+        header_right_value: "Top right (number)",
+        header_right_chip: "Bottom right (chip)",
+        option_hidden: "— Hidden —",
+        layout_sections: "Content",
         section_rows: "Status & alert rows",
-        section_rows_helper: "Automatically shows only active/relevant events (calm values always stay hidden). Leave empty to hide.",
+        section_rows_helper: "Automatically hides calm/zero values.",
         section_chips: "Quick chips",
-        section_chips_helper: "Compact pill badges shown below alert rows. Leave empty to hide.",
-        chips_only_relevant: "Only show relevant quick chips",
-        chips_only_relevant_helper: "Hides calm/zero values in quick chips. Turn off to always display every selected chip.",
+        section_chips_helper: "Compact badges below alert rows.",
+        chips_only_relevant: "Only show relevant chips",
+        chips_only_relevant_helper: "Hides calm/zero values in quick chips.",
         section_bars: "Range bars",
-        section_bars_helper: "Fixed numeric metrics rendered as range bars – always shown. Leave empty to hide.",
+        section_bars_helper: "Always shown.",
         section_grid: "2-column grid",
-        section_grid_helper: "Fixed detail items in a 2-column grid – always shown. Leave empty to hide.",
+        section_grid_helper: "Always shown.",
         show_person_photo: "Show person photo in avatar (if available)",
         show_bars: "Show segmented range bars",
         show_chips: "Show quick chips row",
@@ -1186,62 +1182,6 @@
       word-break: break-word;
     }
 
-    /* Calm summary status card (Plant card #2 style) */
-    .vm-status-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 18px 20px 8px;
-    }
-
-    .vm-status-title {
-      font-size: 1.3rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-
-    .vm-status-count {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--pill-color, var(--vm-muted));
-    }
-
-    .vm-status-hero {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      padding: 16px 22px 22px;
-    }
-
-    .vm-status-halo {
-      width: 58px;
-      height: 58px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: color-mix(in srgb, var(--halo-color, var(--vm-good)) 14%, transparent);
-      color: var(--halo-color, var(--vm-good));
-      --mdc-icon-size: 30px;
-      margin-bottom: 10px;
-    }
-
-    .vm-status-hero-title {
-      font-size: 1.02rem;
-      font-weight: 700;
-      color: var(--vm-text);
-    }
-
-    .vm-status-hero-sub {
-      margin-top: 4px;
-      font-size: 0.85rem;
-      color: var(--vm-muted);
-      max-width: 340px;
-      line-height: 1.4;
-    }
-
     .vm-rows {
       border-top: 1px solid var(--vm-divider);
       display: flex;
@@ -1539,14 +1479,28 @@
 
   const DEFAULT_PRESET = "overview";
   const VALID_PRESETS = ["overview", "weather", "details", "alerts", "empty"];
-  const VALID_HEADERS = ["avatar", "status", "none"];
   const VALID_AVATAR_TYPES = ["flag", "icon", "entity", "none"];
-  const DEFAULT_HEADER_ASIDE = ["temperature", "trip_duration"];
-  const MAX_HEADER_ASIDE = 2;
+  const DEFAULT_HEADER_VALUE = "temperature";
+  const DEFAULT_HEADER_CHIP = "trip_duration";
 
-  function getEffectiveHeaderAside(cfg) {
-    if (Array.isArray(cfg?.header_aside)) return cfg.header_aside.slice(0, MAX_HEADER_ASIDE);
-    return [...DEFAULT_HEADER_ASIDE];
+  function getEffectiveHeaderValue(cfg) {
+    if (typeof cfg?.header_right_value === "string" && cfg.header_right_value) {
+      return cfg.header_right_value;
+    }
+    if (Array.isArray(cfg?.header_aside)) {
+      return cfg.header_aside[0] || "none";
+    }
+    return DEFAULT_HEADER_VALUE;
+  }
+
+  function getEffectiveHeaderChip(cfg) {
+    if (typeof cfg?.header_right_chip === "string" && cfg.header_right_chip) {
+      return cfg.header_right_chip;
+    }
+    if (Array.isArray(cfg?.header_aside)) {
+      return cfg.header_aside[1] || "none";
+    }
+    return DEFAULT_HEADER_CHIP;
   }
 
   function getEffectiveAvatarType(cfg) {
@@ -1557,35 +1511,30 @@
 
   const PRESETS = {
     overview: {
-      header_style: "avatar",
       bars: ["temperature", "air_quality", "uv_index"],
       chips: ["exchange_rate", "next_holiday", "distance"],
       grid: [],
       rows: ["travel_advisory", "earthquake_count", "tap_water", "holiday_today", "aurora", "snow_depth"],
     },
     weather: {
-      header_style: "avatar",
       bars: ["temp_max", "humidity", "uv_index", "air_quality", "aurora"],
       chips: [],
       grid: ["sunrise", "sunset", "local_time", "precipitation", "pollen", "water_temperature", "wave_height", "snow_depth", "elevation"],
       rows: [],
     },
     details: {
-      header_style: "avatar",
       bars: [],
       chips: [],
       grid: ["emergency_number", "plug_type", "tap_water", "exchange_rate", "next_holiday", "local_time", "distance"],
       rows: ["travel_advisory", "earthquake_count", "holiday_today", "aurora", "snow_depth"],
     },
     alerts: {
-      header_style: "status",
       bars: [],
       chips: [],
       grid: [],
       rows: ["travel_advisory", "earthquake_count", "tap_water", "holiday_today", "aurora", "snow_depth"],
     },
     empty: {
-      header_style: "avatar",
       bars: [],
       chips: [],
       grid: [],
@@ -1651,12 +1600,6 @@
 
   function getEffectivePreset(cfg, fallbackPreset = DEFAULT_PRESET) {
     return normalizePreset(cfg?.preset || cfg?.view || fallbackPreset);
-  }
-
-  function getEffectiveHeaderStyle(cfg, fallbackPreset = DEFAULT_PRESET) {
-    if (VALID_HEADERS.includes(cfg?.header_style)) return cfg.header_style;
-    const preset = getEffectivePreset(cfg, fallbackPreset);
-    return PRESETS[preset]?.header_style || "avatar";
   }
 
   function getEffectiveSection(cfg, section, fallbackPreset = DEFAULT_PRESET) {
@@ -2109,7 +2052,8 @@
         type: "custom:vacation-mode-card",
         device_id: devices[0]?.id || "",
         preset: DEFAULT_PRESET,
-        header_style: p.header_style,
+        header_right_value: DEFAULT_HEADER_VALUE,
+        header_right_chip: DEFAULT_HEADER_CHIP,
         chips_only_relevant: true,
         rows: [...p.rows],
         chips: [...p.chips],
@@ -2137,41 +2081,8 @@
       return out;
     }
 
-    _renderHeader(headerStyle, hass, entities, lang, strings, cfg, smart, statusItems) {
-      if (headerStyle === "none") return { html: "", noAvatar: true };
-
-      if (headerStyle === "status") {
-        const active = statusItems.filter((i) => i.severity > 0).sort((a, b) => b.severity - a.severity);
-        const top = active[0];
-        const heroColor = top ? top.color : "#2e9e5b";
-        const heroIcon = top ? top.icon : "mdi:shield-check";
-        const heroTitle = top ? `${top.label}: ${top.value}` : strings.all_calm;
-        const heroSub = top ? (top.desc || "") : strings.all_calm_desc;
-        const countText = active.length === 0 ? strings.no_warning : strings.warning_active(active.length);
-        const heroEntity = top?.entityId || entities.travel_advisory || entities.country || "";
-        return {
-          noAvatar: true,
-          html: `
-            <div class="vm-status-header">
-              <div class="vm-status-title">${esc(cfg.title || strings.status)}</div>
-              <div class="vm-status-count" style="--pill-color:${esc(heroColor)};">${esc(countText)}</div>
-            </div>
-            <div class="vm-status-hero ${heroEntity ? "vm-clickable" : ""}" ${heroEntity ? `role="button" tabindex="0" data-entity-id="${esc(heroEntity)}"` : ""}>
-              <div class="vm-status-halo" style="--halo-color:${esc(heroColor)};">
-                <ha-icon icon="${esc(heroIcon)}"></ha-icon>
-              </div>
-              <div class="vm-status-hero-title">${esc(heroTitle)}</div>
-              ${heroSub ? `<div class="vm-status-hero-sub">${esc(heroSub)}</div>` : ""}
-            </div>
-          `,
-        };
-      }
-
-      // Default: "avatar" header (Plant Card #1/#3 style)
+    _renderHeader(hass, entities, lang, strings, cfg) {
       const place = getPlaceInfo(hass, entities, cfg, strings);
-      const wObj = entities.weather ? hass.states[entities.weather] : null;
-      const distObj = entities.distance_home ? hass.states[entities.distance_home] : null;
-      const tripObj = entities.trip_duration ? hass.states[entities.trip_duration] : null;
       const avatarType = getEffectiveAvatarType(cfg);
       const showAvatar = avatarType !== "none";
       let avatarInner = `<div class="vm-icon-badge"><ha-icon icon="mdi:compass-outline"></ha-icon></div>`;
@@ -2196,18 +2107,26 @@
         avatarInner = `<span class="vm-flag">${place.flag}</span>`;
       }
 
-      const asideIds = getEffectiveHeaderAside(cfg);
       const asideParts = [];
-      for (const id of asideIds) {
-        const item = resolveItemData(id, hass, entities, lang, strings, cfg);
-        if (!item) continue;
-        if (id === "temperature" || id === "temp_max") {
+      const valueId = getEffectiveHeaderValue(cfg);
+      if (valueId && valueId !== "none") {
+        const item = resolveItemData(valueId, hass, entities, lang, strings, cfg);
+        if (item) {
+          const display = (valueId === "temperature" || valueId === "temp_max")
+            ? item.value.replace(/\s+/g, "")
+            : item.value;
           asideParts.push(`
             <div class="vm-temp-hero vm-clickable" role="button" tabindex="0" data-entity-id="${esc(item.entityId)}" style="padding:2px 4px;border-radius:8px;">
-              ${esc(item.value.replace(/\s+/g, ""))}
+              ${esc(display)}
             </div>
           `);
-        } else {
+        }
+      }
+
+      const chipId = getEffectiveHeaderChip(cfg);
+      if (chipId && chipId !== "none") {
+        const item = resolveItemData(chipId, hass, entities, lang, strings, cfg);
+        if (item) {
           asideParts.push(`
             <div class="vm-pill vm-clickable" role="button" tabindex="0" data-entity-id="${esc(item.entityId)}" style="--pill-color:${esc(item.color || "var(--vm-accent)")};">
               <ha-icon icon="${esc(item.icon)}"></ha-icon>
@@ -2239,7 +2158,6 @@
     _renderContent(hass, entities, lang, strings) {
       const cfg = this._config || {};
       const chipsSmart = isChipsOnlyRelevant(cfg);
-      const headerStyle = getEffectiveHeaderStyle(cfg, this._defaultPreset);
 
       const rowIds = getEffectiveSection(cfg, "rows", this._defaultPreset);
       const chipIds = getEffectiveSection(cfg, "chips", this._defaultPreset);
@@ -2283,7 +2201,7 @@
         color: i.color,
       })).join("");
 
-      const header = this._renderHeader(headerStyle, hass, entities, lang, strings, cfg, true, rowItems);
+      const header = this._renderHeader(hass, entities, lang, strings, cfg);
 
       return `
         <div class="vm-card-wrap${header.noAvatar ? " no-avatar" : ""}">
@@ -2325,13 +2243,12 @@
       } else {
         this._form.hass = hass;
         const lang = getLang(hass, this._config);
-        const headerStyle = getEffectiveHeaderStyle(this._config);
         const avatarType = getEffectiveAvatarType(this._config);
         const rows = getEffectiveSection(this._config, "rows");
         const chips = getEffectiveSection(this._config, "chips");
         const hasAdvisory = rows.includes("travel_advisory");
         const hasChips = chips.length > 0;
-        if (`${headerStyle}:${avatarType}:${hasAdvisory}:${hasChips}:${lang}` !== this._lastSchemaKey) {
+        if (`${avatarType}:${hasAdvisory}:${hasChips}:${lang}` !== this._lastSchemaKey) {
           this._render();
         }
       }
@@ -2341,59 +2258,17 @@
       return ids.map((id) => ({ value: id, label: getItemLabel(id, strings) }));
     }
 
-    _buildSchema(strings, headerStyle, avatarType, hasAdvisory, hasChips) {
+    _buildSchema(strings, avatarType, hasAdvisory, hasChips) {
       const ed = strings.editor;
       const barOptions = this._itemOptions(BAR_ITEM_IDS, strings);
       const allOptions = this._itemOptions(ALL_ITEM_IDS, strings);
-
-      const schema = [
-        {
-          name: "preset",
-          selector: {
-            select: {
-              mode: "dropdown",
-              options: [
-                { value: "overview", label: ed.view_overview },
-                { value: "weather", label: ed.view_weather },
-                { value: "details", label: ed.view_details },
-                { value: "alerts", label: ed.view_alerts },
-                { value: "empty", label: ed.view_empty },
-              ],
-            },
-          },
-        },
-        {
-          name: "device_id",
-          selector: {
-            device: {
-              integration: PLATFORM_DOMAIN,
-            },
-          },
-        },
-        {
-          name: "header_style",
-          selector: {
-            select: {
-              mode: "dropdown",
-              options: [
-                { value: "avatar", label: ed.header_avatar },
-                { value: "status", label: ed.header_status },
-                { value: "none", label: ed.header_none },
-              ],
-            },
-          },
-        },
-        {
-          type: "grid",
-          schema: [
-            { name: "title", selector: { text: {} } },
-            { name: "subtitle", selector: { text: {} } },
-          ],
-        },
+      const headerItemOptions = [
+        { value: "none", label: ed.option_hidden },
+        ...allOptions,
       ];
 
-      if (headerStyle === "avatar") {
-        schema.push({
+      const avatarRow = [
+        {
           name: "avatar_type",
           selector: {
             select: {
@@ -2406,30 +2281,49 @@
               ],
             },
           },
-        });
-        if (avatarType === "icon") {
-          schema.push({
-            name: "avatar_icon",
-            selector: { icon: {} },
-          });
-        } else if (avatarType === "entity") {
-          schema.push({
-            name: "avatar_entity",
-            selector: { entity: {} },
-          });
-        }
-        schema.push({
-          name: "header_aside",
-          selector: {
-            select: {
-              mode: "dropdown",
-              multiple: true,
-              custom_value: false,
-              options: allOptions,
-            },
-          },
-        });
+        },
+      ];
+      if (avatarType === "icon") {
+        avatarRow.push({ name: "avatar_icon", selector: { icon: {} } });
+      } else if (avatarType === "entity") {
+        avatarRow.push({ name: "avatar_entity", selector: { entity: {} } });
       }
+
+      const headerSchema = [
+        {
+          type: "grid",
+          schema: [
+            { name: "title", selector: { text: {} } },
+            { name: "subtitle", selector: { text: {} } },
+          ],
+        },
+        avatarRow.length > 1
+          ? { type: "grid", schema: avatarRow }
+          : avatarRow[0],
+        {
+          type: "grid",
+          schema: [
+            {
+              name: "header_right_value",
+              selector: {
+                select: {
+                  mode: "dropdown",
+                  options: headerItemOptions,
+                },
+              },
+            },
+            {
+              name: "header_right_chip",
+              selector: {
+                select: {
+                  mode: "dropdown",
+                  options: headerItemOptions,
+                },
+              },
+            },
+          ],
+        },
+      ];
 
       const sectionSchema = [
         {
@@ -2496,40 +2390,72 @@
         }
       );
 
-      schema.push({
-        type: "expandable",
-        title: ed.layout_sections,
-        icon: "mdi:view-dashboard-edit-outline",
-        expanded: true,
-        schema: sectionSchema,
-      });
-
-      return schema;
+      return [
+        {
+          type: "grid",
+          schema: [
+            {
+              name: "preset",
+              selector: {
+                select: {
+                  mode: "dropdown",
+                  options: [
+                    { value: "overview", label: ed.view_overview },
+                    { value: "weather", label: ed.view_weather },
+                    { value: "details", label: ed.view_details },
+                    { value: "alerts", label: ed.view_alerts },
+                    { value: "empty", label: ed.view_empty },
+                  ],
+                },
+              },
+            },
+            {
+              name: "device_id",
+              selector: {
+                device: {
+                  integration: PLATFORM_DOMAIN,
+                },
+              },
+            },
+          ],
+        },
+        {
+          type: "expandable",
+          title: ed.header_section,
+          icon: "mdi:page-layout-header",
+          expanded: true,
+          schema: headerSchema,
+        },
+        {
+          type: "expandable",
+          title: ed.layout_sections,
+          icon: "mdi:view-dashboard-edit-outline",
+          expanded: true,
+          schema: sectionSchema,
+        },
+      ];
     }
 
     _buildFormData() {
       const cfg = this._config || {};
-      const headerStyle = getEffectiveHeaderStyle(cfg);
+      const avatarType = getEffectiveAvatarType(cfg);
       const data = {
         preset: getEffectivePreset(cfg),
         device_id: cfg.device_id || undefined,
-        header_style: headerStyle,
         title: cfg.title || "",
         subtitle: cfg.subtitle || "",
+        avatar_type: avatarType,
+        header_right_value: getEffectiveHeaderValue(cfg),
+        header_right_chip: getEffectiveHeaderChip(cfg),
         rows: getEffectiveSection(cfg, "rows"),
         chips: getEffectiveSection(cfg, "chips"),
         bars: getEffectiveSection(cfg, "bars"),
         grid: getEffectiveSection(cfg, "grid"),
       };
-      if (headerStyle === "avatar") {
-        const avatarType = getEffectiveAvatarType(cfg);
-        data.avatar_type = avatarType;
-        if (avatarType === "icon") {
-          data.avatar_icon = cfg.avatar_icon || "";
-        } else if (avatarType === "entity") {
-          data.avatar_entity = cfg.avatar_entity || cfg.person_entity || undefined;
-        }
-        data.header_aside = getEffectiveHeaderAside(cfg);
+      if (avatarType === "icon") {
+        data.avatar_icon = cfg.avatar_icon || "";
+      } else if (avatarType === "entity") {
+        data.avatar_entity = cfg.avatar_entity || cfg.person_entity || undefined;
       }
       if (data.rows.includes("travel_advisory")) {
         data.show_summary = cfg.show_summary !== false;
@@ -2545,11 +2471,11 @@
       const map = {
         preset: ed.preset,
         device_id: ed.device,
-        header_style: ed.header_style,
         avatar_type: ed.avatar_type,
         avatar_icon: ed.avatar_icon,
         avatar_entity: ed.avatar_entity,
-        header_aside: ed.header_aside,
+        header_right_value: ed.header_right_value,
+        header_right_chip: ed.header_right_chip,
         title: ed.title,
         subtitle: ed.subtitle,
         rows: ed.section_rows,
@@ -2567,7 +2493,6 @@
       const map = {
         preset: ed.preset_helper,
         device_id: ed.device_auto,
-        header_aside: ed.header_aside_helper,
         rows: ed.section_rows_helper,
         chips: ed.section_chips_helper,
         chips_only_relevant: ed.chips_only_relevant_helper,
@@ -2584,19 +2509,18 @@
       const nextPreset = normalizePreset(val.preset || prevPreset);
       const next = { ...this._config };
       delete next.view;
+      delete next.header_style;
 
       next.preset = nextPreset;
 
-      // Changing the preset applies that preset's default header and section items
+      // Changing the preset applies that preset's default section items
       if (nextPreset !== prevPreset) {
         const p = PRESETS[nextPreset];
-        next.header_style = p.header_style;
         next.rows = [...p.rows];
         next.chips = [...p.chips];
         next.bars = [...p.bars];
         next.grid = [...p.grid];
       } else {
-        if (VALID_HEADERS.includes(val.header_style)) next.header_style = val.header_style;
         if (Array.isArray(val.rows)) next.rows = val.rows;
         if (Array.isArray(val.chips)) next.chips = val.chips;
         if (Array.isArray(val.bars)) next.bars = val.bars;
@@ -2612,27 +2536,31 @@
       if (val.subtitle && String(val.subtitle).trim()) next.subtitle = val.subtitle;
       else delete next.subtitle;
 
-      if (next.header_style === "avatar") {
-        if (VALID_AVATAR_TYPES.includes(val.avatar_type)) {
-          next.avatar_type = val.avatar_type;
-          delete next.show_person_photo;
+      if (VALID_AVATAR_TYPES.includes(val.avatar_type)) {
+        next.avatar_type = val.avatar_type;
+        delete next.show_person_photo;
+      }
+      const effectiveAvatar = getEffectiveAvatarType(next);
+      if (effectiveAvatar === "icon") {
+        if (val.avatar_icon) next.avatar_icon = val.avatar_icon;
+        else if (val.avatar_icon === "") delete next.avatar_icon;
+      } else if (effectiveAvatar === "entity") {
+        if (val.avatar_entity) {
+          next.avatar_entity = val.avatar_entity;
+          delete next.person_entity;
+        } else if (val.avatar_entity === "" || ("avatar_entity" in val && !val.avatar_entity)) {
+          delete next.avatar_entity;
+          delete next.person_entity;
         }
-        const effectiveAvatar = getEffectiveAvatarType(next);
-        if (effectiveAvatar === "icon") {
-          if (val.avatar_icon) next.avatar_icon = val.avatar_icon;
-          else if (val.avatar_icon === "") delete next.avatar_icon;
-        } else if (effectiveAvatar === "entity") {
-          if (val.avatar_entity) {
-            next.avatar_entity = val.avatar_entity;
-            delete next.person_entity;
-          } else if (val.avatar_entity === "" || ("avatar_entity" in val && !val.avatar_entity)) {
-            delete next.avatar_entity;
-            delete next.person_entity;
-          }
-        }
-        if (Array.isArray(val.header_aside)) {
-          next.header_aside = val.header_aside.slice(0, MAX_HEADER_ASIDE);
-        }
+      }
+
+      if (typeof val.header_right_value === "string" && val.header_right_value) {
+        next.header_right_value = val.header_right_value;
+        delete next.header_aside;
+      }
+      if (typeof val.header_right_chip === "string" && val.header_right_chip) {
+        next.header_right_chip = val.header_right_chip;
+        delete next.header_aside;
       }
 
       if (val.chips_only_relevant !== undefined) {
@@ -2652,11 +2580,10 @@
 
       if (this._form) {
         const lang = getLang(this._hass, this._config);
-        const headerStyle = getEffectiveHeaderStyle(this._config);
         const avatarType = getEffectiveAvatarType(this._config);
         const hasAdvisory = getEffectiveSection(this._config, "rows").includes("travel_advisory");
         const hasChips = getEffectiveSection(this._config, "chips").length > 0;
-        const key = `${headerStyle}:${avatarType}:${hasAdvisory}:${hasChips}:${lang}`;
+        const key = `${avatarType}:${hasAdvisory}:${hasChips}:${lang}`;
         if (key !== this._lastSchemaKey) {
           this._render();
         } else {
@@ -2669,11 +2596,10 @@
       if (!this.shadowRoot || !this._hass) return;
       const lang = getLang(this._hass, this._config);
       const strings = t(lang);
-      const headerStyle = getEffectiveHeaderStyle(this._config);
       const avatarType = getEffectiveAvatarType(this._config);
       const hasAdvisory = getEffectiveSection(this._config, "rows").includes("travel_advisory");
       const hasChips = getEffectiveSection(this._config, "chips").length > 0;
-      const schemaKey = `${headerStyle}:${avatarType}:${hasAdvisory}:${hasChips}:${lang}`;
+      const schemaKey = `${avatarType}:${hasAdvisory}:${hasChips}:${lang}`;
 
       if (!this._form) {
         const style = document.createElement("style");
@@ -2691,7 +2617,7 @@
       this._form.computeHelper = (schema) => this._computeHelper(schema, strings);
 
       if (this._lastSchemaKey !== schemaKey) {
-        this._form.schema = this._buildSchema(strings, headerStyle, avatarType, hasAdvisory, hasChips);
+        this._form.schema = this._buildSchema(strings, avatarType, hasAdvisory, hasChips);
         this._lastSchemaKey = schemaKey;
       }
       this._form.data = this._buildFormData();
