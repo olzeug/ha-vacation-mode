@@ -13,7 +13,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.vacation_mode import api
 from custom_components.vacation_mode.const import (
     COORD_PRECISION_AIR_QUALITY,
-    COORD_PRECISION_EARTHQUAKES,
     COORD_PRECISION_GEOCODE,
     COORD_PRECISION_MARINE,
     COORD_PRECISION_WEATHER,
@@ -72,19 +71,9 @@ async def test_outbound_requests_round_coordinates(
         assert geocode_params["lat"] == round(PRECISE_LAT, COORD_PRECISION_GEOCODE)
         assert geocode_params["lon"] == round(PRECISE_LON, COORD_PRECISION_GEOCODE)
 
-        quake_params = _request_params(mocked, api.USGS_URL)
-        assert quake_params["latitude"] == round(
-            PRECISE_LAT, COORD_PRECISION_EARTHQUAKES
-        )
-        assert quake_params["longitude"] == round(
-            PRECISE_LON, COORD_PRECISION_EARTHQUAKES
-        )
-
-        aurora_params = _request_params(mocked, api.AURORA_URL)
-        assert "latitude" not in aurora_params
-        assert "longitude" not in aurora_params
-        assert "lat" not in aurora_params
-        assert "lon" not in aurora_params
+        # Worldwide lists are queried without any location at all.
+        for url in (api.USGS_URL, api.GDACS_URL, api.AURORA_URL):
+            assert not _request_params(mocked, url)
 
     # Exact coordinates remain available locally inside Home Assistant.
     data = config_entry.runtime_data.data

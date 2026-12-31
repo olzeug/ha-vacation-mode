@@ -258,3 +258,6 @@ AURORA: list[dict[str, Any]] = [
         "kp": "5P",
     },
 ]
+
+# A feed without any current event.
+GDACS = '<rss version="2.0"><channel></channel></rss>'

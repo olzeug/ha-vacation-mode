@@ -50,7 +50,7 @@ async def test_update_success(
     assert data.air_quality is not None
     assert data.air_quality["european_aqi"] == 34
     assert data.marine is not None
-    assert data.marine["sea_surface_temperature"] == 29.8
+    assert data.marine.current["sea_surface_temperature"] == 29.8
     assert data.holidays is not None
     assert len(data.holidays.holidays) == 3
     assert data.currency is not None
@@ -72,6 +72,7 @@ async def test_update_success(
     assert data.distance_home == pytest.approx(9200, abs=500)
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_partial_failure_keeps_other_sources(
     hass: HomeAssistant,
     set_states: None,

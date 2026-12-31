@@ -44,7 +44,8 @@ URLS = {
     "advisory": re.compile(
         r"^https://www\.auswaertiges-amt\.de/opendata/travelwarning.*"
     ),
-    "earthquakes": re.compile(r"^https://earthquake\.usgs\.gov/fdsnws/event/1/query.*"),
+    "earthquakes": re.compile(r"^https://earthquake\.usgs\.gov/earthquakes/feed/.*"),
+    "natural_events": re.compile(r"^https://www\.gdacs\.org/xml/rss\.xml.*"),
     "aurora": re.compile(
         r"^https://services\.swpc\.noaa\.gov/json/planetary_k_index_1m\.json.*"
     ),
@@ -62,6 +63,7 @@ RESPONSES = {
     "advisory": payloads.TRAVEL_ADVICE,
     "earthquakes": payloads.EARTHQUAKES,
     "aurora": payloads.AURORA,
+    "natural_events": payloads.GDACS,
 }
 
 
@@ -99,8 +101,10 @@ def register_sources(
     for name, pattern in URLS.items():
         if name in failing:
             mocked.get(pattern, status=500, repeat=True)
+        elif isinstance(response := RESPONSES[name], str):
+            mocked.get(pattern, body=response, repeat=True)
         else:
-            mocked.get(pattern, payload=RESPONSES[name], repeat=True)
+            mocked.get(pattern, payload=response, repeat=True)
     return mocked
 
 

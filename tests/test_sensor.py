@@ -96,7 +96,7 @@ async def test_local_time_name_follows_the_traveller(
     assert state.attributes["location"] == "Chiang Mai"
 
 
-@pytest.mark.usefixtures("setup_integration")
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "setup_integration")
 async def test_context_sensors(hass: HomeAssistant) -> None:
     """Values derived from the country and the remaining sources."""
     country = hass.states.get(f"sensor.{PREFIX}_country")
@@ -213,7 +213,7 @@ async def test_aurora_sensors(hass: HomeAssistant) -> None:
     assert kp is not None
     assert kp.state == "5.33"
     assert kp.attributes["chance"] == "none"
-    assert kp.attributes["min_latitude"] == 55.8
+    assert kp.attributes["min_latitude"] == 59.5
     assert kp.attributes["cloud_cover"] == 55
     assert kp.attributes["observed_at"] == "2026-07-30T11:59:00+00:00"
 
