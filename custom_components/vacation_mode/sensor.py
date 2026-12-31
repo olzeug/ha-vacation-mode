@@ -14,6 +14,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    PERCENTAGE,
     UnitOfLength,
     UnitOfPrecipitationDepth,
     UnitOfTemperature,
@@ -41,6 +42,7 @@ if TYPE_CHECKING:
     except ImportError:
         from homeassistant.helpers.typing import UndefinedType as Undefined
 
+from . import tide
 from .const import (
     ADVISORY_LEVELS,
     AURORA_CHANCE_LEVELS,
@@ -56,7 +58,7 @@ from .const import (
 )
 from .coordinator import VacationModeConfigEntry, VacationModeCoordinator
 from .entity import VacationModeEntity, location_label
-from .models import VacationModeData
+from .models import AuroraNight, TideExtreme, TideInfo, VacationModeData
 
 POLLEN_FIELDS = (
     "alder_pollen",
@@ -70,6 +72,9 @@ POLLEN_UNIT = "grains/m³"
 
 LOCAL_TIME_FORMAT = "%H:%M"
 
+# How often time dependent sensors are recalculated between two updates.
+TICK_MINUTES = list(range(0, 60, 10))
+
 
 @dataclass(frozen=True, kw_only=True)
 class VacationModeSensorDescription(SensorEntityDescription):
@@ -79,6 +84,8 @@ class VacationModeSensorDescription(SensorEntityDescription):
     value_fn: Callable[[VacationModeData], StateType | datetime | date]
     attributes_fn: Callable[[VacationModeData], Mapping[str, Any] | None] | None = None
     available_fn: Callable[[VacationModeData], bool] = lambda data: True
+    # The value depends on the time of day, not only on new data.
+    ticks: bool = False
 
 
 def _current(data: VacationModeData, key: str) -> float | None:
@@ -99,7 +106,73 @@ def _marine(data: VacationModeData, key: str) -> float | None:
     """Read a value from the marine block."""
     if data.marine is None:
         return None
-    return data.marine.get(key)
+    return data.marine.current.get(key)
+
+
+def _tide(data: VacationModeData) -> TideInfo | None:
+    """Return the tide, if the location has a modelled sea level."""
+    return data.marine.tide if data.marine else None
+
+
+def _next_tide(data: VacationModeData, kind: str) -> TideExtreme | None:
+    """Return the next high or low tide."""
+    if (info := _tide(data)) is None:
+        return None
+    return tide.next_extreme(info, dt_util.utcnow(), kind)
+
+
+def _next_tide_time(data: VacationModeData, kind: str) -> datetime | None:
+    """Return the time of the next high or low tide."""
+    return upcoming.time if (upcoming := _next_tide(data, kind)) else None
+
+
+def _next_tide_attributes(
+    data: VacationModeData, kind: str
+) -> Mapping[str, Any] | None:
+    """Return the expected height of the next high or low tide."""
+    if (upcoming := _next_tide(data, kind)) is None:
+        return None
+    return {"height": upcoming.height}
+
+
+def _sea_level(data: VacationModeData) -> float | None:
+    """Return the modelled sea level right now."""
+    info = _tide(data)
+    return tide.level_at(info, dt_util.utcnow()) if info else None
+
+
+def _tide_direction(data: VacationModeData) -> str | None:
+    """Tell whether the water is rising or falling."""
+    info = _tide(data)
+    return tide.direction(info, dt_util.utcnow()) if info else None
+
+
+def _tide_attributes(data: VacationModeData) -> Mapping[str, Any] | None:
+    """Range of the current tide and the next turning points."""
+    if (info := _tide(data)) is None:
+        return None
+    now = dt_util.utcnow()
+    return {
+        "tidal_range": tide.tidal_range(info, now),
+        "upcoming": [
+            {
+                "type": extreme.kind,
+                "time": _local_iso(data, extreme.time),
+                "height": extreme.height,
+            }
+            for extreme in info.extremes
+            if extreme.time > now
+        ][:4],
+    }
+
+
+def _local_iso(data: VacationModeData, moment: datetime | None) -> str | None:
+    """Format a timestamp in the timezone of the destination."""
+    if moment is None:
+        return None
+    if data.destination_tz is not None:
+        moment = moment.astimezone(data.destination_tz)
+    return moment.isoformat()
 
 
 def _pollen_max(data: VacationModeData) -> float | None:
@@ -223,13 +296,39 @@ def _aurora_attributes(data: VacationModeData) -> Mapping[str, Any] | None:
     """Details of the geomagnetic activity and viewing estimate."""
     if data.aurora is None:
         return None
+    aurora = data.aurora
     return {
-        "chance": data.aurora.chance,
-        "min_latitude": data.aurora.min_latitude,
+        "chance": aurora.chance,
+        "activity": aurora.activity_level,
+        "limited_by": aurora.limited_by,
+        "min_latitude": aurora.min_latitude,
+        "geomagnetic_latitude": aurora.geomagnetic_latitude,
         "observed_at": (
-            data.aurora.observed_at.isoformat() if data.aurora.observed_at else None
+            aurora.activity.observed_at.isoformat()
+            if aurora.activity.observed_at
+            else None
         ),
-        "cloud_cover": _current(data, "cloud_cover"),
+        "is_dark": aurora.is_dark,
+        "cloud_cover": aurora.cloud_cover,
+    }
+
+
+def _aurora_tonight(data: VacationModeData) -> AuroraNight | None:
+    """Return the current or the coming night."""
+    return data.aurora.nights[0] if data.aurora and data.aurora.nights else None
+
+
+def _aurora_tonight_attributes(data: VacationModeData) -> Mapping[str, Any] | None:
+    """When to look for the aurora tonight, and why it may be hidden."""
+    if (night := _aurora_tonight(data)) is None:
+        return None
+    return {
+        "best_time": _local_iso(data, night.best_time),
+        "kp_index": night.kp_index,
+        "cloud_cover": night.cloud_cover,
+        "limited_by": night.limited_by,
+        "dark_from": _local_iso(data, night.dark_from),
+        "dark_until": _local_iso(data, night.dark_until),
     }
 
 
@@ -435,6 +534,50 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
             "swell_wave_direction": _marine(data, "swell_wave_direction"),
         },
     ),
+    # -- tides ------------------------------------------------------------
+    VacationModeSensorDescription(
+        key="tide",
+        translation_key="tide",
+        module=MODULE_MARINE,
+        device_class=SensorDeviceClass.ENUM,
+        options=[tide.TIDE_RISING, tide.TIDE_FALLING],
+        ticks=True,
+        value_fn=_tide_direction,
+        available_fn=lambda data: _tide(data) is not None,
+        attributes_fn=_tide_attributes,
+    ),
+    VacationModeSensorDescription(
+        key="sea_level",
+        translation_key="sea_level",
+        module=MODULE_MARINE,
+        device_class=SensorDeviceClass.DISTANCE,
+        native_unit_of_measurement=UnitOfLength.METERS,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        ticks=True,
+        value_fn=_sea_level,
+        available_fn=lambda data: _tide(data) is not None,
+    ),
+    VacationModeSensorDescription(
+        key="next_high_tide",
+        translation_key="next_high_tide",
+        module=MODULE_MARINE,
+        device_class=SensorDeviceClass.TIMESTAMP,
+        ticks=True,
+        value_fn=lambda data: _next_tide_time(data, tide.TIDE_HIGH),
+        available_fn=lambda data: _tide(data) is not None,
+        attributes_fn=lambda data: _next_tide_attributes(data, tide.TIDE_HIGH),
+    ),
+    VacationModeSensorDescription(
+        key="next_low_tide",
+        translation_key="next_low_tide",
+        module=MODULE_MARINE,
+        device_class=SensorDeviceClass.TIMESTAMP,
+        ticks=True,
+        value_fn=lambda data: _next_tide_time(data, tide.TIDE_LOW),
+        available_fn=lambda data: _tide(data) is not None,
+        attributes_fn=lambda data: _next_tide_attributes(data, tide.TIDE_LOW),
+    ),
     # -- holidays ---------------------------------------------------------
     VacationModeSensorDescription(
         key="next_holiday",
@@ -523,7 +666,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
         module=MODULE_AURORA,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
-        value_fn=lambda data: data.aurora.kp_index if data.aurora else None,
+        value_fn=lambda data: data.aurora.activity.kp_index if data.aurora else None,
         available_fn=lambda data: data.aurora is not None,
         attributes_fn=_aurora_attributes,
     ),
@@ -536,6 +679,30 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
         value_fn=lambda data: data.aurora.chance if data.aurora else None,
         available_fn=lambda data: data.aurora is not None,
         attributes_fn=_aurora_attributes,
+    ),
+    VacationModeSensorDescription(
+        key="aurora_tonight",
+        translation_key="aurora_tonight",
+        module=MODULE_AURORA,
+        device_class=SensorDeviceClass.ENUM,
+        options=list(AURORA_CHANCE_LEVELS),
+        value_fn=lambda data: (
+            night.chance if (night := _aurora_tonight(data)) else None
+        ),
+        available_fn=lambda data: _aurora_tonight(data) is not None,
+        attributes_fn=_aurora_tonight_attributes,
+    ),
+    VacationModeSensorDescription(
+        key="aurora_probability",
+        translation_key="aurora_probability",
+        module=MODULE_AURORA,
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_fn=lambda data: data.aurora.probability if data.aurora else None,
+        available_fn=lambda data: (
+            data.aurora is not None and data.aurora.probability is not None
+        ),
     ),
     # -- country info -----------------------------------------------------
     VacationModeSensorDescription(
@@ -606,6 +773,21 @@ class VacationModeSensor(VacationModeEntity, SensorEntity):
         """Initialise the sensor."""
         super().__init__(coordinator, description.key)
         self.entity_description = description
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the clock where the value changes between two updates."""
+        await super().async_added_to_hass()
+        if self.entity_description.ticks:
+            self.async_on_remove(
+                async_track_utc_time_change(
+                    self.hass, self._handle_tick, minute=TICK_MINUTES, second=0
+                )
+            )
+
+    @callback
+    def _handle_tick(self, now: datetime) -> None:
+        """Publish the value for the current time."""
+        self.async_write_ha_state()
 
     @property
     def available(self) -> bool:

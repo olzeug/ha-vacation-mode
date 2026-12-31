@@ -49,6 +49,10 @@
       pm10: "Feinstaub PM10",
       water_temp: "Wassertemperatur",
       wave_height: "Wellenhöhe",
+      tide: "Gezeiten",
+      tide_high: "Hochwasser",
+      tide_low: "Niedrigwasser",
+      tide_states: { rising: "steigend", falling: "fallend" },
       snow_depth: "Schneehöhe",
       snowfall_today: "Schneefall heute",
       elevation: "Höhe ü. M.",
@@ -86,6 +90,9 @@
       stale_data: "Zwischengespeichert",
       aurora_kp: "Polarlicht Kp-Index",
       aurora_chance: "Polarlicht-Chance",
+      aurora_tonight: "Polarlicht heute Nacht",
+      aurora_best_time: (time) => `am besten um ${time}`,
+      aurora_limits: { daylight: "zu hell", twilight: "Dämmerung", clouds: "Wolken" },
       min_lat: "Ab Breite",
       clouds: "Bewölkung",
       conditions: {
@@ -232,6 +239,10 @@
       pm10: "PM10",
       water_temp: "Water temperature",
       wave_height: "Wave height",
+      tide: "Tide",
+      tide_high: "High tide",
+      tide_low: "Low tide",
+      tide_states: { rising: "rising", falling: "falling" },
       snow_depth: "Snow depth",
       snowfall_today: "Snowfall today",
       elevation: "Elevation",
@@ -269,6 +280,9 @@
       stale_data: "Cached",
       aurora_kp: "Aurora Kp index",
       aurora_chance: "Aurora chance",
+      aurora_tonight: "Aurora tonight",
+      aurora_best_time: (time) => `best at ${time}`,
+      aurora_limits: { daylight: "too bright", twilight: "twilight", clouds: "clouds" },
       min_lat: "From lat",
       clouds: "Cloud cover",
       conditions: {
@@ -419,6 +433,7 @@
     "pollen",
     "water_temperature",
     "wave_height",
+    "tide",
     "next_holiday",
     "next_holiday_date",
     "holiday_today",
@@ -428,6 +443,7 @@
     "earthquake_count",
     "aurora_kp",
     "aurora_chance",
+    "aurora_tonight",
     "emergency_number",
     "plug_type",
     "tap_water",
@@ -453,6 +469,7 @@
     pollen: { domain: "sensor", re: /(pollen|pollenflug)/i },
     water_temperature: { domain: "sensor", re: /(water_temperature|wassertemperatur)/i },
     wave_height: { domain: "sensor", re: /(wave_height|wellenhohe|wellenh_he)/i },
+    tide: { domain: "sensor", re: /(?:_|^)(tide|gezeiten)$/i },
     next_holiday_date: { domain: "sensor", re: /(next_public_holiday_date|next_holiday_date|datum_des_nachsten_feiertags|datum_des_n_chsten)/i },
     next_holiday: { domain: "sensor", re: /(next_public_holiday|next_holiday|nachster_feiertag|n_chster_feiertag)$/i },
     holiday_today: { domain: "binary_sensor", re: /(public_holiday_today|holiday_today|heute_feiertag)/i },
@@ -462,6 +479,7 @@
     earthquake_count: { domain: "sensor", re: /(earthquakes_7_days|earthquake_count|erdbeben_7_tage|erdbeben)/i },
     aurora_kp: { domain: "sensor", re: /(aurora_kp_index|aurora_kp|polarlicht_kp)/i },
     aurora_chance: { domain: "sensor", re: /(aurora_chance|polarlicht_chance)/i },
+    aurora_tonight: { domain: "sensor", re: /(aurora_tonight|polarlicht_heute_nacht)/i },
     emergency_number: { domain: "sensor", re: /(emergency_number|notrufnummer)/i },
     plug_type: { domain: "sensor", re: /(plug_type|steckertyp)/i },
     tap_water: { domain: "binary_sensor", re: /(tap_water|leitungswasser)/i },
@@ -534,6 +552,12 @@
     } catch {
       return d.toTimeString().slice(0, 5);
     }
+  }
+
+  /* Wall clock of the destination: the integration sends its UTC offset along */
+  function formatDestinationTime(isoStr) {
+    const match = /T(\d{2}:\d{2})/.exec(String(isoStr ?? ""));
+    return match ? match[1] : "—";
   }
 
   function formatDate(isoStr, lang) {
@@ -1519,7 +1543,7 @@
     weather: {
       bars: ["temp_max", "humidity", "uv_index", "air_quality", "aurora"],
       chips: [],
-      grid: ["sunrise", "sunset", "local_time", "precipitation", "pollen", "water_temperature", "wave_height", "snow_depth", "elevation"],
+      grid: ["sunrise", "sunset", "local_time", "precipitation", "pollen", "water_temperature", "wave_height", "tide", "snow_depth", "elevation"],
       rows: [],
     },
     details: {
@@ -1564,10 +1588,12 @@
     "uv_index",
     "air_quality",
     "aurora",
+    "aurora_tonight",
     "precipitation",
     "pollen",
     "water_temperature",
     "wave_height",
+    "tide",
     "snow_depth",
     "elevation",
     "sunrise",
@@ -1616,10 +1642,12 @@
       uv_index: strings.uv_index,
       air_quality: strings.air_quality,
       aurora: strings.aurora_chance,
+      aurora_tonight: strings.aurora_tonight,
       precipitation: strings.precipitation,
       pollen: strings.pollen,
       water_temperature: strings.water_temp,
       wave_height: strings.wave_height,
+      tide: strings.tide,
       snow_depth: strings.snow_depth,
       elevation: strings.elevation,
       sunrise: strings.sunrise,
@@ -1728,10 +1756,12 @@
         if (!isAvailable(chanceObj) && !isAvailable(kpObj)) return null;
         const kp = numVal(kpObj);
         const chance = chanceObj?.state || kpObj?.attributes?.chance || "none";
-        const active = chance !== "none" || (kp !== null && kp >= 4);
+        // The integration knows darkness, clouds and latitude; Kp alone does not.
+        const active = isAvailable(chanceObj) ? chance !== "none" : kp !== null && kp >= 4;
         const meta = auroraMeta(chance, kp, strings);
         const a = chanceObj?.attributes || kpObj?.attributes || {};
         const extra = [];
+        if (a.limited_by && strings.aurora_limits[a.limited_by]) extra.push(strings.aurora_limits[a.limited_by]);
         if (a.min_latitude !== undefined && a.min_latitude !== null) extra.push(`${strings.min_lat}: ${formatNumber(a.min_latitude, lang, 0)}°`);
         if (a.cloud_cover !== undefined && a.cloud_cover !== null) extra.push(`${strings.clouds}: ${formatNumber(a.cloud_cover, lang, 0)}%`);
         const valueText = kp !== null ? `${meta.label} · Kp ${formatNumber(kp, lang, 1)}` : meta.label;
@@ -1746,6 +1776,21 @@
             minLabel: "0",
             maxLabel: "9",
           } : null,
+        };
+      }
+      case "aurora_tonight": {
+        const obj = entities.aurora_tonight ? hass.states[entities.aurora_tonight] : null;
+        if (!isAvailable(obj)) return null;
+        const a = obj.attributes || {};
+        const active = obj.state !== "none";
+        const meta = auroraMeta(obj.state, null, strings);
+        const extra = [];
+        if (active && a.best_time) extra.push(strings.aurora_best_time(formatDestinationTime(a.best_time)));
+        if (a.limited_by && strings.aurora_limits[a.limited_by]) extra.push(strings.aurora_limits[a.limited_by]);
+        return {
+          id, entityId: entities.aurora_tonight, icon: "mdi:weather-night", color: meta.color,
+          label: strings.aurora_tonight, value: meta.label, desc: extra.join(" · "),
+          relevant: active, severity: active ? 1 : 0,
         };
       }
       case "precipitation": {
@@ -1796,6 +1841,21 @@
           desc: period !== undefined && period !== null ? `${formatNumber(period, lang, 1)} s` : "",
           relevant: true, severity: 0,
           bar: { valueText, percent: (v / 5) * 100, minLabel: "0 m", maxLabel: "5+ m" },
+        };
+      }
+      case "tide": {
+        const obj = entities.tide ? hass.states[entities.tide] : null;
+        if (!isAvailable(obj)) return null;
+        const next = obj.attributes?.upcoming?.[0];
+        const direction = strings.tide_states[obj.state] || obj.state;
+        return {
+          id, entityId: entities.tide, icon: "mdi:waves", color: "#0089a7",
+          label: strings.tide,
+          value: next
+            ? `${next.type === "high" ? strings.tide_high : strings.tide_low} ${formatDestinationTime(next.time)}`
+            : direction,
+          desc: next ? `${direction} · ${formatNumber(next.height, lang, 1)} m` : "",
+          relevant: true, severity: 0,
         };
       }
       case "snow_depth": {

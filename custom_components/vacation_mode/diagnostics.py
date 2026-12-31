@@ -20,6 +20,8 @@ TO_REDACT = frozenset(
         "display_name",
         "location",
         "place",
+        # The epicentres are public, so a few distances pinpoint the traveller.
+        "distance_km",
     }
 )
 
@@ -80,7 +82,15 @@ def _serialize_data(data: VacationModeData | None) -> dict[str, Any] | None:
             else None
         ),
         "air_quality": _serialize_value(data.air_quality),
-        "marine": _serialize_value(data.marine),
+        "marine": _serialize_value(data.marine.current) if data.marine else None,
+        "tide": (
+            {
+                "level_count": len(data.marine.tide.levels),
+                "extreme_count": len(data.marine.tide.extremes),
+            }
+            if data.marine and data.marine.tide
+            else None
+        ),
         "holidays": (
             {
                 "country_code": data.holidays.country_code,
@@ -146,12 +156,30 @@ def _serialize_data(data: VacationModeData | None) -> dict[str, Any] | None:
             if data.earthquakes
             else None
         ),
+        # No names or distances: together they would reveal the location.
+        "natural_events": (
+            [
+                {"category": event.category, "alert_level": event.alert_level}
+                for event in data.natural_events
+            ]
+            if data.natural_events is not None
+            else None
+        ),
+        # The latitudes would reveal the location as well.
         "aurora": (
             {
-                "kp_index": data.aurora.kp_index,
-                "observed_at": _serialize_value(data.aurora.observed_at),
-                "min_latitude": data.aurora.min_latitude,
+                "kp_index": data.aurora.activity.kp_index,
+                "observed_at": _serialize_value(data.aurora.activity.observed_at),
+                "probability": data.aurora.probability,
+                "nowcast_at": _serialize_value(data.aurora.activity.nowcast_at),
+                "forecast_count": len(data.aurora.activity.kp_forecast),
+                "activity": data.aurora.activity_level,
+                "limited_by": data.aurora.limited_by,
                 "chance": data.aurora.chance,
+                "nights": [
+                    {"chance": night.chance, "limited_by": night.limited_by}
+                    for night in data.aurora.nights
+                ],
             }
             if data.aurora
             else None

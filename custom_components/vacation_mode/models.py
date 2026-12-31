@@ -50,6 +50,31 @@ class WeatherData:
 
 
 @dataclass(slots=True)
+class TideExtreme:
+    """A single high or low tide."""
+
+    kind: str
+    time: datetime
+    height: float
+
+
+@dataclass(slots=True)
+class TideInfo:
+    """Modelled sea level around the current day and its turning points."""
+
+    levels: list[tuple[datetime, float]]
+    extremes: list[TideExtreme]
+
+
+@dataclass(slots=True)
+class MarineData:
+    """Current sea conditions together with the tide."""
+
+    current: dict[str, float | None]
+    tide: TideInfo | None = None
+
+
+@dataclass(slots=True)
 class Holiday:
     """A single public holiday."""
 
@@ -68,6 +93,15 @@ class HolidayInfo:
     holidays: list[Holiday]
     today: Holiday | None
     next: Holiday | None
+
+
+@dataclass(slots=True)
+class ExchangeRates:
+    """Every published rate for one base currency."""
+
+    base: str
+    rates: dict[str, float]
+    day: date | None
 
 
 @dataclass(slots=True)
@@ -102,6 +136,10 @@ class Earthquake:
     time: datetime | None
     distance_km: float | None
     url: str | None
+    event_id: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    depth_km: float | None = None
 
 
 @dataclass(slots=True)
@@ -114,13 +152,74 @@ class EarthquakeInfo:
 
 
 @dataclass(slots=True)
-class AuroraInfo:
-    """Current geomagnetic activity and aurora visibility estimate."""
+class NaturalEvent:
+    """A storm, flood, volcano, wildfire or drought reported by GDACS."""
+
+    event_id: str
+    category: str
+    name: str
+    alert_level: str
+    latitude: float
+    longitude: float
+    # Only known in relation to the traveller.
+    distance_km: float | None
+    severity: str | None
+    started: datetime | None
+    updated: datetime | None
+    url: str | None
+
+
+@dataclass(slots=True)
+class KpForecast:
+    """Kp index of one three hour block."""
+
+    start: datetime
+    kp_index: float
+    status: str
+
+
+@dataclass(slots=True)
+class AuroraActivity:
+    """What NOAA reports, before the local sky is taken into account."""
 
     kp_index: float
     observed_at: datetime | None
-    min_latitude: float
+    # OVATION model: longitude, latitude and probability in percent of all cells
+    # with any aurora, or None without a usable model run.
+    nowcast: list[tuple[float, float, float]] | None = None
+    nowcast_at: datetime | None = None
+    kp_forecast: list[KpForecast] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class AuroraNight:
+    """Best chance to see the aurora during one night."""
+
+    day: date
     chance: str
+    limited_by: str | None = None
+    best_time: datetime | None = None
+    kp_index: float | None = None
+    cloud_cover: float | None = None
+    dark_from: datetime | None = None
+    dark_until: datetime | None = None
+
+
+@dataclass(slots=True)
+class AuroraInfo:
+    """Chance to see the aurora from the current location."""
+
+    activity: AuroraActivity
+    # Chance right now, and the same without daylight and clouds.
+    chance: str
+    activity_level: str
+    limited_by: str | None
+    probability: float | None
+    geomagnetic_latitude: float
+    min_latitude: float | None
+    is_dark: bool
+    cloud_cover: float | None
+    nights: list[AuroraNight]
 
 
 @dataclass(slots=True)
@@ -138,10 +237,11 @@ class VacationModeData:
     # never have to load it from disk inside the event loop.
     destination_tz: tzinfo | None = None
     air_quality: dict[str, float | None] | None = None
-    marine: dict[str, float | None] | None = None
+    marine: MarineData | None = None
     holidays: HolidayInfo | None = None
     currency: CurrencyInfo | None = None
     advisory: TravelAdvisory | None = None
     earthquakes: EarthquakeInfo | None = None
+    natural_events: list[NaturalEvent] | None = None
     aurora: AuroraInfo | None = None
     errors: dict[str, str] = field(default_factory=dict)

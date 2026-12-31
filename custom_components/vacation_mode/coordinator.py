@@ -5,10 +5,11 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone, tzinfo
+from datetime import date, datetime, timedelta, timezone, tzinfo
 import logging
 from typing import Any
 
+from aiohttp import DummyCookieJar
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_LATITUDE,
@@ -25,14 +26,14 @@ from homeassistant.core import (
     State,
     callback,
 )
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 from homeassistant.util.location import distance as location_distance
 
-from . import api
+from . import api, aurora
 from .api import VacationModeApiError
 from .const import (
     CONF_HOME_CURRENCY,
@@ -45,6 +46,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_TRAVEL_ADVICE_SOURCE,
     DOMAIN,
+    HOLIDAY_YEARS_AROUND,
     LOCATION_CHANGE_THRESHOLD_M,
     MODULE_AIR_QUALITY,
     MODULE_AURORA,
@@ -53,18 +55,33 @@ from .const import (
     MODULE_EARTHQUAKES,
     MODULE_HOLIDAYS,
     MODULE_MARINE,
+    MODULE_NATURAL_EVENTS,
     MODULE_TRAVEL_ADVICE,
     MODULE_WEATHER,
     TTL_AURORA,
     TTL_CURRENCY,
     TTL_GEOCODE,
     TTL_HOLIDAYS,
+    TTL_HOLIDAYS_MISSING,
+    TTL_NATURAL_EVENTS,
     TTL_TRAVEL_ADVICE,
 )
 from .country_data import async_get_country_info
-from .models import Place, VacationModeData
+from .geomagnetic import async_get_geomagnetic_grid
+from .models import (
+    AuroraActivity,
+    AuroraInfo,
+    CurrencyInfo,
+    ExchangeRates,
+    Holiday,
+    Place,
+    VacationModeData,
+)
 
 _LOGGER = logging.getLogger(__name__)
+
+# Cache key of documents that are the same wherever the traveller is.
+_WORLDWIDE = "worldwide"
 
 type VacationModeConfigEntry = ConfigEntry[VacationModeCoordinator]
 
@@ -94,8 +111,10 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
             config_entry=config_entry,
             update_interval=DEFAULT_SCAN_INTERVAL,
         )
-        self._session = async_get_clientsession(hass)
+        # Some sources set cookies, which would make the requests recognisable.
+        self._session = async_create_clientsession(hass, cookie_jar=DummyCookieJar())
         self._cache: dict[str, _CacheEntry] = {}
+        self._holiday_years: dict[tuple[str, str | None, int], _CacheEntry] = {}
         self._geocoded_at: tuple[float, float] | None = None
         self._last_location: tuple[float, float] | None = None
         self._trip_start: datetime | None = None
@@ -114,6 +133,16 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
             **DEFAULT_MODULES,
             **self.config_entry.options.get(CONF_MODULES, {}),
         }
+
+    @property
+    def advisory_source(self) -> str:
+        """Selected provider of the travel advisories."""
+        return self._option(CONF_TRAVEL_ADVICE_SOURCE, DEFAULT_TRAVEL_ADVICE_SOURCE)
+
+    @property
+    def home_currency(self) -> str:
+        """Currency the exchange rates are based on."""
+        return self._option(CONF_HOME_CURRENCY, DEFAULT_HOME_CURRENCY)
 
     def _option(self, key: str, default: Any) -> Any:
         """Read an option with a fallback to the initial config data."""
@@ -344,12 +373,107 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
         # Unknown timezone name: a fixed offset still gives the correct clock.
         return timezone(timedelta(seconds=data.weather.utc_offset_seconds))
 
+    async def _async_aurora(
+        self, activity: AuroraActivity | None, data: VacationModeData
+    ) -> AuroraInfo | None:
+        """Combine the global activity with the sky at the destination."""
+        if activity is None or data.latitude is None or data.longitude is None:
+            return None
+        # Thousands of grid cells and sun positions, too much for the event loop.
+        return await self.hass.async_add_executor_job(
+            aurora.estimate,
+            activity,
+            data.latitude,
+            data.longitude,
+            await async_get_geomagnetic_grid(self.hass),
+            data.weather,
+            dt_util.utcnow(),
+        )
+
+    # -- on demand data -----------------------------------------------------
+
+    async def async_exchange_rates(self) -> ExchangeRates:
+        """Return all rates of the home currency, fetching them when outdated.
+
+        One response covers every currency, so conversions and a change of
+        country need no further requests.
+        """
+        base = self.home_currency
+        now = dt_util.utcnow()
+        cached = self._cache.get("exchange_rates")
+        if cached is not None and cached.key == base and cached.expires > now:
+            return cached.value
+        rates = await api.async_get_exchange_rates(self._session, base)
+        self._cache["exchange_rates"] = _CacheEntry(base, now + TTL_CURRENCY, rates)
+        return rates
+
+    async def _async_currency(self, target: str) -> CurrencyInfo:
+        """Return the rate between the home and the local currency."""
+        base = self.home_currency
+        if base == target:
+            return CurrencyInfo(base=base, target=target, rate=1.0, day=None)
+        rates = await self.async_exchange_rates()
+        if target not in rates.rates:
+            raise VacationModeApiError(f"No exchange rate for {base}/{target}")
+        return CurrencyInfo(
+            base=base, target=target, rate=rates.rates[target], day=rates.day
+        )
+
+    async def async_holidays_between(self, start: date, end: date) -> list[Holiday]:
+        """Return the holidays of a period, fetching years not yet loaded."""
+        info = self.data.holidays if self.data else None
+        if info is None:
+            return []
+        place = self.data.place
+        region = place.region_code if place else None
+
+        this_year = dt_util.now().year
+        known = {holiday.day.year for holiday in info.holidays}
+        holidays = list(info.holidays)
+        for year in range(
+            max(start.year, this_year - HOLIDAY_YEARS_AROUND),
+            min(end.year, this_year + HOLIDAY_YEARS_AROUND) + 1,
+        ):
+            if year in known:
+                continue
+            holidays += await self._async_holiday_year(info.country_code, region, year)
+        return sorted(
+            (holiday for holiday in holidays if start <= holiday.day <= end),
+            key=lambda holiday: holiday.day,
+        )
+
+    async def _async_holiday_year(
+        self, country_code: str, region: str | None, year: int
+    ) -> list[Holiday]:
+        """Return the holidays of one year from the cache or the API.
+
+        Failures are remembered for a while too: the calendar asks again every
+        few minutes, and a year that is not published yet stays that way.
+        """
+        key = (country_code, region, year)
+        now = dt_util.utcnow()
+        cached = self._holiday_years.get(key)
+        if cached is not None and cached.expires > now:
+            return cached.value
+        holidays: list[Holiday] = []
+        ttl = TTL_HOLIDAYS
+        try:
+            holidays = await api.async_get_holidays_of_year(
+                self._session, country_code, year, region
+            )
+        except VacationModeApiError as err:
+            _LOGGER.debug("No holidays for %s: %s", key, err)
+            ttl = TTL_HOLIDAYS_MISSING
+        self._holiday_years[key] = _CacheEntry(str(year), now + ttl, holidays)
+        return holidays
+
     # -- update -------------------------------------------------------------
 
     async def async_force_refresh(self) -> None:
         """Refetch every source, ignoring the cached results and their TTLs."""
         _LOGGER.debug("Forced refresh, dropping %d cached results", len(self._cache))
         self._cache.clear()
+        self._holiday_years.clear()
         self._geocoded_at = None
         await self.async_refresh()
 
@@ -416,30 +540,42 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
                     self.data.earthquakes if keep_previous and self.data else None
                 ),
             )
+        if modules.get(MODULE_NATURAL_EVENTS):
+            tasks["natural_events"] = self._async_source(
+                "natural_events",
+                lambda: api.async_get_natural_events(self._session),
+                errors,
+                cache_key=_WORLDWIDE,
+                ttl=TTL_NATURAL_EVENTS,
+                fallback=(
+                    self.data.natural_events if keep_previous and self.data else None
+                ),
+            )
         if modules.get(MODULE_AURORA):
             tasks["aurora"] = self._async_source(
                 "aurora",
-                lambda: api.async_get_aurora(self._session, latitude),
+                lambda: api.async_get_aurora(self._session),
                 errors,
-                cache_key=f"{latitude:.1f}",
+                cache_key=_WORLDWIDE,
                 ttl=TTL_AURORA,
-                fallback=(self.data.aurora if keep_previous and self.data else None),
+                fallback=(
+                    self.data.aurora.activity
+                    if self.data and self.data.aurora
+                    else None
+                ),
             )
         if modules.get(MODULE_CURRENCY) and data.country and data.country.currency:
-            base = self._option(CONF_HOME_CURRENCY, DEFAULT_HOME_CURRENCY)
             target = data.country.currency
             tasks["currency"] = self._async_source(
                 "currency",
-                lambda: api.async_get_exchange_rate(self._session, base, target),
+                lambda: self._async_currency(target),
                 errors,
-                cache_key=f"{base}-{target}",
+                cache_key=f"{self.home_currency}-{target}",
                 ttl=TTL_CURRENCY,
             )
         if modules.get(MODULE_TRAVEL_ADVICE) and country_code:
             iso3 = data.country.iso3 if data.country else None
-            advisory_source = self._option(
-                CONF_TRAVEL_ADVICE_SOURCE, DEFAULT_TRAVEL_ADVICE_SOURCE
-            )
+            advisory_source = self.advisory_source
             country_name = (
                 data.country.name_en
                 if data.country
@@ -460,9 +596,21 @@ class VacationModeCoordinator(DataUpdateCoordinator[VacationModeData]):
             )
 
         if tasks:
-            results = await asyncio.gather(*tasks.values())
-            for name, result in zip(tasks, results, strict=True):
+            results = dict(
+                zip(tasks, await asyncio.gather(*tasks.values()), strict=True)
+            )
+            activity = results.pop("aurora", None)
+            events = results.pop("natural_events", None)
+            for name, result in results.items():
                 setattr(data, name, result)
+            # The worldwide lists stay cached while travelling, only the part
+            # that depends on the position is worked out again.
+            if events is not None:
+                data.natural_events = api.natural_events_nearby(
+                    events, latitude, longitude
+                )
+            # Needs the clouds, hence only after the forecast has arrived.
+            data.aurora = await self._async_aurora(activity, data)
 
         data.destination_tz = await self._async_destination_tz(data)
 
