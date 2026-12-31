@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Generator
 import re
-from unittest.mock import PropertyMock, patch
+from typing import Any
+from unittest.mock import Mock, PropertyMock, patch
 
+from aiohttp import ClientResponse
 from aioresponses import aioresponses
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
@@ -23,6 +25,15 @@ from custom_components.vacation_mode.const import (
 from . import payloads
 
 PERSON_ENTITY = "person.traveller"
+
+
+class _MockedResponse(ClientResponse):
+    """Fill in the argument newer aiohttp requires but aioresponses omits."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs.setdefault("stream_writer", Mock(output_size=0))
+        super().__init__(*args, **kwargs)
+
 
 URLS = {
     "forecast": re.compile(r"^https://api\.open-meteo\.com/v1/forecast.*"),
@@ -73,6 +84,13 @@ def auto_enable_custom_integrations(
 ) -> None:
     """Make Home Assistant load custom_components in every test."""
     return
+
+
+@pytest.fixture(autouse=True)
+def patch_aioresponses() -> Generator[None]:
+    """Keep aioresponses working with the aiohttp that Home Assistant ships."""
+    with patch("aioresponses.core.ClientResponse", _MockedResponse):
+        yield
 
 
 @pytest.fixture(autouse=True)
