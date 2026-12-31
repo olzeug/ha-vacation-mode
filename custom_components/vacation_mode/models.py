@@ -33,6 +33,9 @@ class CountryInfo:
     voltage: int | None
     frequency: int | None
     tap_water: str
+    calling_code: str | None
+    capital: str | None
+    languages: list[str]
 
 
 @dataclass(slots=True)

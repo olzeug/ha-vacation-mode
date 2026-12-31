@@ -3,7 +3,7 @@
 
 Run with:  python scripts/update_countries.py
 
-Downloads four public datasets, merges them and rewrites the bundled YAML file
+Downloads the public datasets, merges them and rewrites the bundled YAML file
 for every country and territory that has an ISO 4217 currency.  Needs `requests`,
 which Home Assistant already pulls in.
 """
@@ -44,6 +44,9 @@ URL_WATER = (
     "https://api.worldbank.org/v2/country/all/indicator/SH.H2O.SMDW.ZS"
     "?format=json&per_page=20000&mrnev=1"
 )
+
+# German names of capitals and languages; mledoze only has the English ones.
+URL_SPARQL = "https://query.wikidata.org/sparql"
 
 # Wikipedia spellings that do not appear in any name field of the base list.
 NAME_ALIASES = {
@@ -96,6 +99,23 @@ EMERGENCY = {
 # Minimal tap water overrides: only countries with no World Bank data and a
 # non-default rating, or where the World Bank supply share disagrees with
 # common travel advice.
+# Dialling codes mledoze splits in a way that cannot be joined.
+CALLING_CODE = {"EH": "+212", "SH": "+290", "VA": "+39"}
+
+# Capitals and languages whose upstream or Wikidata name reads oddly.
+CAPITAL = {
+    "HK": ("Victoria", "Victoria"),
+    "SM": ("San Marino", "San Marino"),
+}
+LANGUAGE = {
+    "bar": ("German", "Deutsch"),  # listed as the only language of Austria
+    "bzj": ("Belizean Creole", "Belize-Kreolisch"),
+    "ell": ("Greek", "Griechisch"),
+    "gsw": ("Swiss German", "Schweizerdeutsch"),
+    "heb": ("Hebrew", "Hebräisch"),
+    "zdj": ("Comorian", "Komorisch"),
+}
+
 # fmt: off
 TAP_WATER = {
     # Differ from World Bank SH.H2O.SMDW.ZS
@@ -117,6 +137,8 @@ HEADER = """\
 #
 # Sources
 #   names, iso3, currency : https://github.com/mledoze/countries (ISO 3166-1 / ISO 4217)
+#   calling_code          : mledoze
+#   capital, languages    : mledoze, German names from https://www.wikidata.org/
 #   emergency             : reviewed values in the script, otherwise
 #                           https://emergencynumberapi.com/ and Wikipedia,
 #                           "List of emergency telephone numbers"
@@ -128,11 +150,15 @@ HEADER = """\
 #                           (safely managed drinking water, % of population):
 #                           >= 95 safe, >= 80 caution, below unsafe, no data caution
 #
-# Schema (all keys required except `iso3`, `voltage`, `frequency`)
+# Schema (all keys required except `iso3`, `voltage`, `frequency`,
+# `calling_code`, `capital_en`, `capital_de`)
 #   "<ISO 3166-1 alpha-2>":
 #     name_en / name_de : country name
 #     iso3              : ISO 3166-1 alpha-3, used to match Foreign Office advisories
 #     currency          : ISO 4217 code, used for the exchange rate sensor
+#     calling_code      : international dialling code (optional)
+#     capital_en / _de  : capital city (optional)
+#     languages_en / _de: official or widely spoken languages
 #     emergency         : mapping with the keys general, police, ambulance, fire
 #     plugs             : list of IEC plug type letters
 #     voltage           : mains voltage in volts
@@ -152,6 +178,74 @@ def fetch(url: str) -> Any:
     )
     response.raise_for_status()
     return response.json()
+
+
+def sparql(query: str) -> list[dict[str, str]]:
+    """Run a Wikidata query and flatten the result rows."""
+    print(f"  {URL_SPARQL}", file=sys.stderr)
+    response = requests.get(
+        URL_SPARQL,
+        params={"query": query, "format": "json"},
+        timeout=120,
+        headers={"User-Agent": "ha-vacation-mode/countries-updater"},
+    )
+    response.raise_for_status()
+    return [
+        {key: cell["value"] for key, cell in row.items()}
+        for row in response.json()["results"]["bindings"]
+    ]
+
+
+def german_capitals() -> dict[tuple[str, str], str]:
+    """Map (country code, English capital name) to the German name."""
+    rows = sparql(
+        "SELECT ?code ?en ?de WHERE { ?country wdt:P297 ?code; wdt:P36 ?capital. "
+        '?capital rdfs:label ?en, ?de. FILTER(LANG(?en) = "en" && LANG(?de) = "de") }'
+    )
+    return {(row["code"], norm(row["en"])): row["de"] for row in rows}
+
+
+def german_languages(codes: set[str]) -> dict[str, str]:
+    """Map ISO 639-3 codes to German language names."""
+    values = " ".join(f'"{code}"' for code in sorted(codes))
+    rows = sparql(
+        f"SELECT ?code ?item ?de WHERE {{ VALUES ?code {{ {values} }} "
+        "?item wdt:P220 ?code; rdfs:label ?de. "
+        'FILTER(LANG(?de) = "de") }'
+    )
+    # Several items can carry one code; the oldest item is the language itself.
+    rows.sort(key=lambda row: int(row["item"].rsplit("Q", 1)[1]), reverse=True)
+    return {row["code"]: row["de"] for row in rows}
+
+
+def calling_code(country: dict[str, Any]) -> str:
+    """Join the dialling root and suffix, keeping only the root for area codes."""
+    idd = country.get("idd") or {}
+    root, suffixes = idd.get("root") or "", idd.get("suffixes") or []
+    return root + suffixes[0] if len(suffixes) == 1 else root
+
+
+def capital_names(
+    country: dict[str, Any], german: dict[tuple[str, str], str]
+) -> tuple[str, str]:
+    """Return the English and German name of the first listed capital."""
+    code = country["cca2"]
+    if code in CAPITAL:
+        return CAPITAL[code]
+    name = next(iter(country.get("capital") or []), "")
+    return name, german.get((code, norm(name)), name)
+
+
+def language_names(
+    country: dict[str, Any], german: dict[str, str]
+) -> tuple[list[str], list[str]]:
+    """Return the English and German names of the languages."""
+    pairs = [
+        LANGUAGE.get(key) or (name, german.get(key, name))
+        for key, name in (country.get("languages") or {}).items()
+    ]
+    pairs = list(dict.fromkeys(pairs))
+    return [en for en, _ in pairs], [de for _, de in pairs]
 
 
 def norm(name: str) -> str:
@@ -347,6 +441,11 @@ def render(code: str, entry: dict[str, Any]) -> str:
     if entry["frequency"]:
         lines.append(f"  frequency: {entry['frequency']}")
     lines.append(f"  tap_water: {entry['tap_water']}")
+    for key in ("calling_code", "capital_en", "capital_de"):
+        if entry[key]:
+            lines.append(f"  {key}: {json.dumps(entry[key], ensure_ascii=False)}")
+    for key in ("languages_en", "languages_de"):
+        lines.append(f"  {key}: {json.dumps(entry[key], ensure_ascii=False)}")
     return "\n".join(lines)
 
 
@@ -383,6 +482,10 @@ def main() -> int:
         parse_emergency_wiki(emergency_wiki, by_name), emergency_api
     )
     grids = parse_mains(mains, by_name)
+    capitals_de = german_capitals()
+    languages_de = german_languages(
+        {code for country in countries for code in country.get("languages") or {}}
+    )
 
     merged: dict[str, dict[str, Any]] = {}
     skipped: list[str] = []
@@ -411,7 +514,13 @@ def main() -> int:
             "voltage": grid.get("voltage"),
             "frequency": grid.get("frequency"),
             "tap_water": TAP_WATER.get(code) or water.get(code) or "caution",
+            "calling_code": CALLING_CODE.get(code) or calling_code(country),
         }
+        entry = merged[code]
+        entry["capital_en"], entry["capital_de"] = capital_names(country, capitals_de)
+        entry["languages_en"], entry["languages_de"] = language_names(
+            country, languages_de
+        )
 
     blocks = [render(code, merged[code]) for code in sorted(merged)]
     OUT_FILE.write_text(HEADER + "\n" + "\n\n".join(blocks) + "\n", encoding="utf-8")

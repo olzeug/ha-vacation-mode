@@ -26,7 +26,7 @@
           "earthquakes": "Earthquakes nearby",
           "natural_events": "Storms, floods, volcanoes and wildfires",
           "aurora": "Northern lights (aurora / Kp index)",
-          "country_info": "Country facts (emergency number, plug, tap water)",
+          "country_info": "Country facts (emergency number, plug, tap water, capital, languages)",
           "travel_advice_source": "Travel advisory source"
         },
         "data_description": {
@@ -39,7 +39,7 @@
           "earthquakes": "Earthquakes of magnitude 2.5 or higher within 500 km in the last 7 days, also shown on the map.",
           "natural_events": "Current GDACS events within 1000 km, shown as markers on the map.",
           "aurora": "Chance to see the northern or southern lights, now and tonight.",
-          "country_info": "Emergency number, plug type with mains voltage, and whether tap water is safe.",
+          "country_info": "Emergency number, calling code, capital, languages, plug type with mains voltage, and whether tap water is safe.",
           "travel_advice_source": "Who publishes the advisory. This also decides the language of its text."
         }
       }
@@ -66,7 +66,7 @@
           "earthquakes": "Earthquakes nearby",
           "natural_events": "Storms, floods, volcanoes and wildfires",
           "aurora": "Northern lights (aurora / Kp index)",
-          "country_info": "Country facts (emergency number, plug, tap water)",
+          "country_info": "Country facts (emergency number, plug, tap water, capital, languages)",
           "travel_advice_source": "Travel advisory source"
         },
         "data_description": {
@@ -80,7 +80,7 @@
           "earthquakes": "Earthquakes of magnitude 2.5 or higher within 500 km in the last 7 days, also shown on the map.",
           "natural_events": "Current GDACS events within 1000 km, shown as markers on the map.",
           "aurora": "Chance to see the northern or southern lights, now and tonight.",
-          "country_info": "Emergency number, plug type with mains voltage, and whether tap water is safe.",
+          "country_info": "Emergency number, calling code, capital, languages, plug type with mains voltage, and whether tap water is safe.",
           "travel_advice_source": "Who publishes the advisory. This also decides the language of its text."
         },
         "description": "Turn off what you do not need. Disabled modules are never queried. Detail sensors (such as PM2.5 or next high tide) start deactivated and can be enabled on the device page."
@@ -147,7 +147,7 @@
     },
     "get_country_info": {
       "name": "Get country facts",
-      "description": "Returns emergency numbers, plug types, mains voltage, currency and tap water rating of a country. Works offline.",
+      "description": "Returns emergency numbers, calling code, capital, languages, plug types, mains voltage, currency and tap water rating of a country. Works offline.",
       "fields": {
         "country_code": {
           "name": "Country",
@@ -252,7 +252,10 @@
       },
       "aurora_probability": { "name": "Aurora probability" },
       "emergency_number": { "name": "Emergency number" },
-      "plug_type": { "name": "Plug type" }
+      "plug_type": { "name": "Plug type" },
+      "calling_code": { "name": "Calling code" },
+      "capital": { "name": "Capital" },
+      "languages": { "name": "Languages" }
     },
     "binary_sensor": {
       "holiday_today": { "name": "Public holiday today" },

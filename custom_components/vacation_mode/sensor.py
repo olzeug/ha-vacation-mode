@@ -753,6 +753,32 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
             else None
         ),
     ),
+    VacationModeSensorDescription(
+        key="calling_code",
+        translation_key="calling_code",
+        module=MODULE_COUNTRY_INFO,
+        value_fn=lambda data: data.country.calling_code if data.country else None,
+        available_fn=lambda data: data.country is not None,
+    ),
+    VacationModeSensorDescription(
+        key="capital",
+        translation_key="capital",
+        module=MODULE_COUNTRY_INFO,
+        value_fn=lambda data: data.country.capital if data.country else None,
+        available_fn=lambda data: data.country is not None,
+    ),
+    VacationModeSensorDescription(
+        key="languages",
+        translation_key="languages",
+        module=MODULE_COUNTRY_INFO,
+        value_fn=lambda data: (
+            ", ".join(data.country.languages) or None if data.country else None
+        ),
+        available_fn=lambda data: data.country is not None,
+        attributes_fn=lambda data: (
+            {"languages": data.country.languages} if data.country else None
+        ),
+    ),
 )
 
 

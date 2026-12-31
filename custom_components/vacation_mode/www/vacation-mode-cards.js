@@ -63,6 +63,9 @@
       ambulance: "Rettung",
       fire: "Feuerwehr",
       plug_type: "Steckertyp",
+      calling_code: "Vorwahl",
+      capital: "Hauptstadt",
+      languages: "Sprachen",
       tap_water: "Leitungswasser",
       tap_water_safe: "Trinkbar",
       tap_water_unsafe: "Kein Trinkwasser",
@@ -205,6 +208,9 @@
         show_elevation: "Höhe über dem Meeresspiegel",
         show_emergency: "Notrufnummer",
         show_plug_type: "Steckertyp & Spannung",
+        show_calling_code: "Vorwahl",
+        show_capital: "Hauptstadt",
+        show_languages: "Sprachen",
         elements: "Was anzeigen? (Häkchen)",
         person_entity: "Person / Avatar-Entität (optional)",
         advanced: "Erweiterte Entitäts-Auswahl",
@@ -253,6 +259,9 @@
       ambulance: "Ambulance",
       fire: "Fire",
       plug_type: "Plug type",
+      calling_code: "Calling code",
+      capital: "Capital",
+      languages: "Languages",
       tap_water: "Tap water",
       tap_water_safe: "Safe to drink",
       tap_water_unsafe: "Not drinkable",
@@ -395,6 +404,9 @@
         show_elevation: "Elevation",
         show_emergency: "Emergency number",
         show_plug_type: "Plug type & voltage",
+        show_calling_code: "Calling code",
+        show_capital: "Capital",
+        show_languages: "Languages",
         elements: "What to display (checkboxes)",
         person_entity: "Person / avatar entity (optional)",
         advanced: "Advanced entity overrides",
@@ -445,6 +457,9 @@
     "aurora_chance",
     "aurora_tonight",
     "emergency_number",
+    "calling_code",
+    "capital",
+    "languages",
     "plug_type",
     "tap_water",
   ];
@@ -481,6 +496,9 @@
     aurora_chance: { domain: "sensor", re: /(aurora_chance|polarlicht_chance)/i },
     aurora_tonight: { domain: "sensor", re: /(aurora_tonight|polarlicht_heute_nacht)/i },
     emergency_number: { domain: "sensor", re: /(emergency_number|notrufnummer)/i },
+    calling_code: { domain: "sensor", re: /(calling_code|vorwahl)/i },
+    capital: { domain: "sensor", re: /(?:_|^)(capital|hauptstadt)$/i },
+    languages: { domain: "sensor", re: /(?:_|^)(languages|sprachen)$/i },
     plug_type: { domain: "sensor", re: /(plug_type|steckertyp)/i },
     tap_water: { domain: "binary_sensor", re: /(tap_water|leitungswasser)/i },
   };
@@ -1549,7 +1567,7 @@
     details: {
       bars: [],
       chips: [],
-      grid: ["emergency_number", "plug_type", "tap_water", "exchange_rate", "next_holiday", "local_time", "distance"],
+      grid: ["emergency_number", "calling_code", "capital", "languages", "plug_type", "tap_water", "exchange_rate", "next_holiday", "local_time", "distance"],
       rows: ["travel_advisory", "earthquake_count", "holiday_today", "aurora", "snow_depth"],
     },
     alerts: {
@@ -1602,6 +1620,9 @@
     "distance",
     "trip_duration",
     "emergency_number",
+    "calling_code",
+    "capital",
+    "languages",
     "plug_type",
     "tap_water",
     "exchange_rate",
@@ -1656,6 +1677,9 @@
       distance: strings.distance,
       trip_duration: strings.trip_duration,
       emergency_number: strings.emergency,
+      calling_code: strings.calling_code,
+      capital: strings.capital,
+      languages: strings.languages,
       plug_type: strings.plug_type,
       tap_water: strings.tap_water,
       exchange_rate: strings.exchange_rate,
@@ -1957,6 +1981,18 @@
         return {
           id, entityId: entities.emergency_number, icon: "mdi:phone-alert", color: "#dc4a3d",
           label: strings.emergency, value: obj.state, desc: breakdown.join(" · "),
+          relevant: true, severity: 0,
+        };
+      }
+      case "calling_code":
+      case "capital":
+      case "languages": {
+        const obj = entities[id] ? hass.states[entities[id]] : null;
+        if (!isAvailable(obj)) return null;
+        const icons = { calling_code: "mdi:phone", capital: "mdi:city", languages: "mdi:translate" };
+        return {
+          id, entityId: entities[id], icon: icons[id], color: "var(--vm-accent)",
+          label: strings[id], value: obj.state, desc: "",
           relevant: true, severity: 0,
         };
       }

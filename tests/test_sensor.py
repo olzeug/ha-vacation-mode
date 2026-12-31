@@ -116,6 +116,10 @@ async def test_context_sensors(hass: HomeAssistant) -> None:
     assert emergency.state == "191"
     assert emergency.attributes["ambulance"] == "1669"
 
+    assert hass.states.get(f"sensor.{PREFIX}_calling_code").state == "+66"
+    assert hass.states.get(f"sensor.{PREFIX}_capital").state == "Bangkok"
+    assert hass.states.get(f"sensor.{PREFIX}_languages").state == "Thai"
+
     assert hass.states.get(f"sensor.{PREFIX}_plug_type").state == "A, B, C, O"
 
     advisory = hass.states.get(f"sensor.{PREFIX}_travel_advisory")

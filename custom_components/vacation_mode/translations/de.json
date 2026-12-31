@@ -26,7 +26,7 @@
           "earthquakes": "Erdbeben in der Umgebung",
           "natural_events": "Stürme, Überschwemmungen, Vulkane und Waldbrände",
           "aurora": "Polarlichter",
-          "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser)",
+          "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser, Hauptstadt, Sprachen)",
           "travel_advice_source": "Quelle für Sicherheitshinweise"
         },
         "data_description": {
@@ -39,7 +39,7 @@
           "earthquakes": "Erdbeben ab Stärke 2,5 im Umkreis von 500 km aus den letzten 7 Tagen, auch auf der Karte.",
           "natural_events": "Aktuelle GDACS-Ereignisse im Umkreis von 1000 km, als Markierungen auf der Karte.",
           "aurora": "Chance, Polarlichter zu sehen, jetzt und heute Nacht.",
-          "country_info": "Notrufnummer, Steckertyp mit Netzspannung und ob das Leitungswasser trinkbar ist.",
+          "country_info": "Notrufnummer, Vorwahl, Hauptstadt, Sprachen, Steckertyp mit Netzspannung und ob das Leitungswasser trinkbar ist.",
           "travel_advice_source": "Wer die Hinweise herausgibt. Bestimmt auch die Sprache der Texte."
         }
       }
@@ -66,7 +66,7 @@
           "earthquakes": "Erdbeben in der Umgebung",
           "natural_events": "Stürme, Überschwemmungen, Vulkane und Waldbrände",
           "aurora": "Polarlichter",
-          "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser)",
+          "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser, Hauptstadt, Sprachen)",
           "travel_advice_source": "Quelle für Sicherheitshinweise"
         },
         "data_description": {
@@ -80,7 +80,7 @@
           "earthquakes": "Erdbeben ab Stärke 2,5 im Umkreis von 500 km aus den letzten 7 Tagen, auch auf der Karte.",
           "natural_events": "Aktuelle GDACS-Ereignisse im Umkreis von 1000 km, als Markierungen auf der Karte.",
           "aurora": "Chance, Polarlichter zu sehen, jetzt und heute Nacht.",
-          "country_info": "Notrufnummer, Steckertyp mit Netzspannung und ob das Leitungswasser trinkbar ist.",
+          "country_info": "Notrufnummer, Vorwahl, Hauptstadt, Sprachen, Steckertyp mit Netzspannung und ob das Leitungswasser trinkbar ist.",
           "travel_advice_source": "Wer die Hinweise herausgibt. Bestimmt auch die Sprache der Texte."
         },
         "description": "Schalte aus, was du nicht brauchst. Deaktivierte Module werden nie abgefragt. Detailsensoren (z. B. PM2,5 oder nächste Flut) sind zunächst deaktiviert und lassen sich auf der Geräteseite aktivieren."
@@ -252,7 +252,10 @@
       },
       "aurora_probability": { "name": "Polarlicht-Wahrscheinlichkeit" },
       "emergency_number": { "name": "Notrufnummer" },
-      "plug_type": { "name": "Steckertyp" }
+      "plug_type": { "name": "Steckertyp" },
+      "calling_code": { "name": "Vorwahl" },
+      "capital": { "name": "Hauptstadt" },
+      "languages": { "name": "Sprachen" }
     },
     "binary_sensor": {
       "holiday_today": { "name": "Heute Feiertag" },

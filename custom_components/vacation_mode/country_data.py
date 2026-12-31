@@ -38,6 +38,7 @@ async def async_get_country_info(
         return None
 
     emergency = entry.get("emergency") or {}
+    lang = "de" if hass.config.language.startswith("de") else "en"
     return CountryInfo(
         country_code=country_code.upper(),
         name_en=entry.get("name_en") or country_code.upper(),
@@ -49,4 +50,7 @@ async def async_get_country_info(
         voltage=entry.get("voltage"),
         frequency=entry.get("frequency"),
         tap_water=entry.get("tap_water") or "unknown",
+        calling_code=entry.get("calling_code"),
+        capital=entry.get(f"capital_{lang}"),
+        languages=[str(name) for name in entry.get(f"languages_{lang}") or []],
     )
