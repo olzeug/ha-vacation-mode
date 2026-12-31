@@ -86,8 +86,8 @@ async def test_refresh_targets_the_device(
     hass: HomeAssistant, config_entry: MockConfigEntry
 ) -> None:
     """Targeting the integration device refreshes that entry."""
-    device = dr.async_get(hass).async_get_device(
-        identifiers={(DOMAIN, config_entry.entry_id)}
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, config_entry.entry_id), config_entry.entry_id
     )
     assert device is not None
 

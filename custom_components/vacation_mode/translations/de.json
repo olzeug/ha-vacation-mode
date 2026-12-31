@@ -15,17 +15,32 @@
       },
       "modules": {
         "title": "Module",
-        "description": "Schalte aus, was du nicht brauchst. Deaktivierte Module werden nie abgefragt.",
+        "description": "Schalte aus, was du nicht brauchst. Deaktivierte Module werden nie abgefragt. Detailsensoren (z. B. PM2,5 oder nächste Flut) sind zunächst deaktiviert und lassen sich auf der Geräteseite aktivieren.",
         "data": {
           "weather": "Wetter und Vorhersage",
           "air_quality": "Luftqualität und Pollen",
-          "marine": "Wassertemperatur und Wellen",
+          "marine": "Wassertemperatur, Wellen und Gezeiten",
           "holidays": "Feiertage",
           "currency": "Wechselkurs",
           "travel_advice": "Sicherheitshinweise",
           "earthquakes": "Erdbeben in der Umgebung",
-          "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser)",
+          "natural_events": "Stürme, Überschwemmungen, Vulkane und Waldbrände",
+          "aurora": "Polarlichter",
+          "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser, Hauptstadt, Sprachen)",
           "travel_advice_source": "Quelle für Sicherheitshinweise"
+        },
+        "data_description": {
+          "weather": "Wetter-Entität mit Vorhersage, dazu Tageshöchstwert, Niederschlag, Schnee, Sonnenauf- und -untergang und Ortszeit.",
+          "air_quality": "Europäischer Luftqualitätsindex und Pollenbelastung, für Allergien und Ausflüge.",
+          "marine": "Nur in Küstennähe: Wassertemperatur, Wellenhöhe und Gezeiten. Die Gezeiten stammen aus einem Meeresmodell und sind nicht für die Navigation geeignet.",
+          "holidays": "Feiertage am Reiseziel als Kalender, der nächste Feiertag und ob heute einer ist.",
+          "currency": "Was eine Einheit deiner Heimatwährung in der Landeswährung wert ist.",
+          "travel_advice": "Offizielle Einstufung für das Land mit Zusammenfassung und Link zur Quelle, dazu eine Ja/Nein-Reisewarnung.",
+          "earthquakes": "Erdbeben ab Stärke 2,5 im Umkreis von 500 km aus den letzten 7 Tagen, auch auf der Karte.",
+          "natural_events": "Aktuelle GDACS-Ereignisse im Umkreis von 1000 km, als Markierungen auf der Karte.",
+          "aurora": "Chance, Polarlichter zu sehen, jetzt und heute Nacht.",
+          "country_info": "Notrufnummer, Vorwahl, Hauptstadt, Sprachen, Steckertyp mit Netzspannung und ob das Leitungswasser trinkbar ist.",
+          "travel_advice_source": "Wer die Hinweise herausgibt. Bestimmt auch die Sprache der Texte."
         }
       }
     },
@@ -44,14 +59,31 @@
           "home_currency": "Heimatwährung",
           "weather": "Wetter und Vorhersage",
           "air_quality": "Luftqualität und Pollen",
-          "marine": "Wassertemperatur und Wellen",
+          "marine": "Wassertemperatur, Wellen und Gezeiten",
           "holidays": "Feiertage",
           "currency": "Wechselkurs",
           "travel_advice": "Sicherheitshinweise",
           "earthquakes": "Erdbeben in der Umgebung",
-          "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser)",
+          "natural_events": "Stürme, Überschwemmungen, Vulkane und Waldbrände",
+          "aurora": "Polarlichter",
+          "country_info": "Länderinfos (Notruf, Steckertyp, Leitungswasser, Hauptstadt, Sprachen)",
           "travel_advice_source": "Quelle für Sicherheitshinweise"
-        }
+        },
+        "data_description": {
+          "home_currency": "ISO-4217-Code, von dem aus der Wechselkurs berechnet wird, z. B. EUR.",
+          "weather": "Wetter-Entität mit Vorhersage, dazu Tageshöchstwert, Niederschlag, Schnee, Sonnenauf- und -untergang und Ortszeit.",
+          "air_quality": "Europäischer Luftqualitätsindex und Pollenbelastung, für Allergien und Ausflüge.",
+          "marine": "Nur in Küstennähe: Wassertemperatur, Wellenhöhe und Gezeiten. Die Gezeiten stammen aus einem Meeresmodell und sind nicht für die Navigation geeignet.",
+          "holidays": "Feiertage am Reiseziel als Kalender, der nächste Feiertag und ob heute einer ist.",
+          "currency": "Was eine Einheit deiner Heimatwährung in der Landeswährung wert ist.",
+          "travel_advice": "Offizielle Einstufung für das Land mit Zusammenfassung und Link zur Quelle, dazu eine Ja/Nein-Reisewarnung.",
+          "earthquakes": "Erdbeben ab Stärke 2,5 im Umkreis von 500 km aus den letzten 7 Tagen, auch auf der Karte.",
+          "natural_events": "Aktuelle GDACS-Ereignisse im Umkreis von 1000 km, als Markierungen auf der Karte.",
+          "aurora": "Chance, Polarlichter zu sehen, jetzt und heute Nacht.",
+          "country_info": "Notrufnummer, Vorwahl, Hauptstadt, Sprachen, Steckertyp mit Netzspannung und ob das Leitungswasser trinkbar ist.",
+          "travel_advice_source": "Wer die Hinweise herausgibt. Bestimmt auch die Sprache der Texte."
+        },
+        "description": "Schalte aus, was du nicht brauchst. Deaktivierte Module werden nie abgefragt. Detailsensoren (z. B. PM2,5 oder nächste Flut) sind zunächst deaktiviert und lassen sich auf der Geräteseite aktivieren."
       }
     },
     "error": {
@@ -70,6 +102,62 @@
     "refresh": {
       "name": "Aktualisieren",
       "description": "Ruft alle Datenquellen erneut ab und ignoriert dabei die zwischengespeicherten Ergebnisse. Ohne Ziel werden alle Urlaubsmodus-Einträge aktualisiert."
+    },
+    "convert_currency": {
+      "name": "Währung umrechnen",
+      "description": "Rechnet einen Betrag mit den aktuellen Wechselkursen um. Die Berechnung erfolgt lokal, der Betrag verlässt Home Assistant nicht.",
+      "fields": {
+        "amount": {
+          "name": "Betrag",
+          "description": "Umzurechnender Betrag."
+        },
+        "from_currency": {
+          "name": "Ausgangswährung",
+          "description": "ISO-4217-Code des Betrags. Standard ist die Landeswährung am Reiseziel."
+        },
+        "to_currency": {
+          "name": "Zielwährung",
+          "description": "ISO-4217-Code, in den umgerechnet wird. Standard ist die Heimatwährung."
+        },
+        "config_entry_id": {
+          "name": "Reisender",
+          "description": "Nur nötig, wenn mehrere Reisende eingerichtet sind."
+        }
+      }
+    },
+    "get_tides": {
+      "name": "Gezeiten abrufen",
+      "description": "Liefert die nächsten Hoch- und Niedrigwasser sowie den stündlichen Meeresspiegel. Modellwerte, nicht für die Navigation geeignet.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Reisender",
+          "description": "Nur nötig, wenn mehrere Reisende eingerichtet sind."
+        }
+      }
+    },
+    "get_aurora_forecast": {
+      "name": "Polarlicht-Vorhersage abrufen",
+      "description": "Liefert die Polarlicht-Chance der nächsten Nächte und die zugrunde liegende Kp-Vorhersage.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Reisender",
+          "description": "Nur nötig, wenn mehrere Reisende eingerichtet sind."
+        }
+      }
+    },
+    "get_country_info": {
+      "name": "Länderinfos abrufen",
+      "description": "Liefert Notrufnummern, Steckertypen, Netzspannung, Währung und Leitungswasser-Bewertung eines Landes. Funktioniert offline.",
+      "fields": {
+        "country_code": {
+          "name": "Land",
+          "description": "Gesuchtes Land. Standard ist das Land, in dem sich der Reisende befindet."
+        },
+        "config_entry_id": {
+          "name": "Reisender",
+          "description": "Nur nötig, wenn mehrere Reisende eingerichtet sind und kein Land angegeben ist."
+        }
+      }
     }
   },
   "exceptions": {
@@ -81,13 +169,37 @@
     },
     "no_coordinates": {
       "message": "Für {entities} sind aktuell keine Koordinaten verfügbar."
+    },
+    "entry_required": {
+      "message": "Es sind mehrere Reisende eingerichtet. Gib an, welcher gemeint ist."
+    },
+    "module_disabled": {
+      "message": "Das Modul {module} ist für diesen Reisenden ausgeschaltet."
+    },
+    "unknown_local_currency": {
+      "message": "Die Landeswährung ist nicht bekannt. Gib die Ausgangswährung an."
+    },
+    "unknown_currency": {
+      "message": "Für {currency} gibt es keinen Wechselkurs."
+    },
+    "source_failed": {
+      "message": "Die Datenquelle hat nicht geantwortet: {error}"
+    },
+    "unknown_current_country": {
+      "message": "Das aktuelle Land ist nicht bekannt. Gib ein Land an."
+    },
+    "unknown_country": {
+      "message": "Zum Land {country} liegen keine Informationen vor."
     }
   },
   "entity": {
     "sensor": {
       "distance_home": { "name": "Entfernung von zu Hause" },
+      "trip_duration": { "name": "Reisedauer" },
       "country": { "name": "Land" },
       "temperature_max": { "name": "Höchsttemperatur heute" },
+      "snow_depth": { "name": "Schneehöhe" },
+      "elevation": { "name": "Höhe über dem Meeresspiegel" },
       "sunrise": { "name": "Sonnenaufgang" },
       "sunset": { "name": "Sonnenuntergang" },
       "time_difference": { "name": "Zeitverschiebung" },
@@ -96,6 +208,16 @@
       "pollen": { "name": "Pollenflug" },
       "water_temperature": { "name": "Wassertemperatur" },
       "wave_height": { "name": "Wellenhöhe" },
+      "tide": {
+        "name": "Gezeiten",
+        "state": {
+          "rising": "Auflaufend",
+          "falling": "Ablaufend"
+        }
+      },
+      "sea_level": { "name": "Meeresspiegel" },
+      "next_high_tide": { "name": "Nächstes Hochwasser" },
+      "next_low_tide": { "name": "Nächstes Niedrigwasser" },
       "next_holiday": { "name": "Nächster Feiertag" },
       "next_holiday_date": { "name": "Datum des nächsten Feiertags" },
       "exchange_rate": { "name": "Wechselkurs" },
@@ -109,6 +231,26 @@
         }
       },
       "earthquake_count": { "name": "Erdbeben (7 Tage)" },
+      "aurora_kp": { "name": "Polarlicht Kp-Index" },
+      "aurora_chance": {
+        "name": "Polarlicht-Chance",
+        "state": {
+          "none": "Keine",
+          "low": "Gering",
+          "moderate": "Mittel",
+          "high": "Hoch"
+        }
+      },
+      "aurora_tonight": {
+        "name": "Polarlicht heute Nacht",
+        "state": {
+          "none": "Keine",
+          "low": "Gering",
+          "moderate": "Mittel",
+          "high": "Hoch"
+        }
+      },
+      "aurora_probability": { "name": "Polarlicht-Wahrscheinlichkeit" },
       "emergency_number": { "name": "Notrufnummer" },
       "plug_type": { "name": "Steckertyp" }
     },
@@ -116,6 +258,33 @@
       "holiday_today": { "name": "Heute Feiertag" },
       "tap_water": { "name": "Leitungswasser" },
       "travel_warning": { "name": "Reisewarnung" }
+    },
+    "calendar": {
+      "holidays": { "name": "Feiertage" }
+    },
+    "event": {
+      "country_changed": {
+        "name": "Land gewechselt",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "country_changed": "Land gewechselt"
+            }
+          }
+        }
+      },
+      "new_warning": {
+        "name": "Neue Warnung",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "travel_advisory": "Sicherheitshinweis",
+              "earthquake": "Erdbeben",
+              "natural_event": "Naturereignis"
+            }
+          }
+        }
+      }
     },
     "weather": {
       "weather": { "name": "Wetter {location}" }

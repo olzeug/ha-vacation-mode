@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.vacation_mode.api import UK_FCDO_API_URL
+from custom_components.vacation_mode.api import NAGER_URL, UK_FCDO_API_URL
 from custom_components.vacation_mode.const import (
     ADVISORY_NONE,
     ADVISORY_PARTIAL,
@@ -50,7 +50,7 @@ async def test_update_success(
     assert data.air_quality is not None
     assert data.air_quality["european_aqi"] == 34
     assert data.marine is not None
-    assert data.marine["sea_surface_temperature"] == 29.8
+    assert data.marine.current["sea_surface_temperature"] == 29.8
     assert data.holidays is not None
     assert len(data.holidays.holidays) == 3
     assert data.currency is not None
@@ -72,6 +72,7 @@ async def test_update_success(
     assert data.distance_home == pytest.approx(9200, abs=500)
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_partial_failure_keeps_other_sources(
     hass: HomeAssistant,
     set_states: None,
@@ -146,6 +147,149 @@ async def test_inland_location_has_no_marine_data(
     assert data.marine is None
     assert "marine" not in data.errors
     assert data.weather is not None
+
+
+async def test_marine_server_error_is_reported(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Non-400 marine errors (e.g. HTTP 500 or timeout) must not look inland."""
+    caplog.set_level(logging.WARNING, logger="custom_components.vacation_mode")
+    with aioresponses() as mocked:
+        mocked.get(URLS["marine"], status=500, repeat=True)
+        register_sources(mocked)
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    data = config_entry.runtime_data.data
+    assert data.marine is None
+    assert "marine" in data.errors
+    assert any(
+        record.levelno == logging.WARNING and "marine" in record.message
+        for record in caplog.records
+    )
+
+
+async def test_regional_holidays_filtered_by_region_code(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Regional holidays only appear when the Nominatim region matches counties."""
+    freezer.move_to("2026-11-01T10:00:00+00:00")
+    german_place = {
+        **payloads.NOMINATIM,
+        "display_name": "Berlin, Deutschland",
+        "address": {
+            "city": "Berlin",
+            "state": "Berlin",
+            "country": "Deutschland",
+            "country_code": "de",
+            "ISO3166-2-lvl4": "DE-BE",
+        },
+    }
+    german_holidays = [
+        {
+            "date": "2026-11-01",
+            "localName": "Allerheiligen",
+            "name": "All Saints' Day",
+            "countryCode": "DE",
+            "global": False,
+            "counties": ["DE-BW", "DE-BY", "DE-NW", "DE-RP", "DE-SL"],
+        },
+        {
+            "date": "2026-12-25",
+            "localName": "Erster Weihnachtstag",
+            "name": "Christmas Day",
+            "countryCode": "DE",
+            "global": True,
+            "counties": None,
+        },
+    ]
+    with aioresponses() as mocked:
+        mocked.get(URLS["geocode"], payload=german_place, repeat=True)
+        mocked.get(f"{NAGER_URL}/2026/DE", payload=german_holidays, repeat=True)
+        mocked.get(f"{NAGER_URL}/2027/DE", payload=[], repeat=True)
+        register_sources(mocked)
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    data = config_entry.runtime_data.data
+    assert data.place is not None
+    assert data.place.region_code == "DE-BE"
+    assert data.holidays is not None
+    # Allerheiligen does not apply in Berlin (DE-BE).
+    assert data.holidays.today is None
+    assert data.holidays.next is not None
+    assert data.holidays.next.local_name == "Erster Weihnachtstag"
+
+
+async def test_forecast_respects_dst_transition(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+) -> None:
+    """Forecast timestamps use the IANA timezone so DST offsets change per day."""
+    dst_days = [f"2026-03-{day:02d}" for day in range(27, 32)] + [
+        "2026-04-01",
+        "2026-04-02",
+    ]
+    dst_forecast = {
+        **payloads.FORECAST,
+        "utc_offset_seconds": 3600,
+        "timezone": "Europe/Berlin",
+        "daily": {
+            **payloads.FORECAST["daily"],
+            "time": dst_days,
+            "sunrise": [f"{day}T06:15" for day in dst_days],
+            "sunset": [f"{day}T18:45" for day in dst_days],
+        },
+    }
+    with aioresponses() as mocked:
+        mocked.get(URLS["forecast"], payload=dst_forecast, repeat=True)
+        register_sources(mocked)
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    daily = config_entry.runtime_data.data.weather.daily
+    # 2026-03-28 is CET (+01:00); 2026-03-30 is after DST switch -> CEST (+02:00).
+    assert daily[1]["datetime"].isoformat() == "2026-03-28T00:00:00+01:00"
+    assert daily[3]["datetime"].isoformat() == "2026-03-30T00:00:00+02:00"
+    assert daily[1]["sunrise"].isoformat() == "2026-03-28T06:15:00+01:00"
+    assert daily[3]["sunrise"].isoformat() == "2026-03-30T06:15:00+02:00"
+
+
+async def test_holidays_use_destination_date(
+    hass: HomeAssistant,
+    set_states: None,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """holiday_today uses the destination's date instead of HA's timezone."""
+    # At 2026-08-11T19:00:00Z, it is already 2026-08-12 02:00 in Asia/Bangkok (+07:00).
+    freezer.move_to("2026-08-11T19:00:00+00:00")
+    with aioresponses() as mocked:
+        register_sources(mocked)
+        config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    data = config_entry.runtime_data.data
+    assert data.holidays is not None
+    assert data.holidays.today is not None
+    assert data.holidays.today.day.isoformat() == "2026-08-12"
+    assert (
+        hass.states.get(
+            "binary_sensor.vacation_mode_traveller_public_holiday_today"
+        ).state
+        == "on"
+    )
 
 
 async def test_geocoding_failure_leaves_country_modules_empty(

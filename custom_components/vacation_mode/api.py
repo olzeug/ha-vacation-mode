@@ -3,42 +3,64 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, date, datetime, timedelta, timezone
+from collections.abc import Awaitable, Callable
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta, timezone, tzinfo
+from email.utils import parsedate_to_datetime
 import html
+import json
 import logging
+import math
 import re
 import time
 from typing import Any
 import unicodedata
 from weakref import WeakKeyDictionary
+from xml.etree import ElementTree
 
 import aiohttp
 from aiohttp import ClientSession
 from homeassistant.util import dt as dt_util
 from homeassistant.util.location import distance as location_distance
 
+from .aurora import KP_INTERVAL, LOWEST_CELL_LATITUDE
 from .const import (
     ADVISORY_NONE,
     ADVISORY_PARTIAL,
     ADVISORY_SITUATION,
     ADVISORY_WARNING,
+    CATEGORY_CYCLONE,
+    CATEGORY_DROUGHT,
+    CATEGORY_FLOOD,
+    CATEGORY_VOLCANO,
+    CATEGORY_WILDFIRE,
+    COORD_PRECISION_AIR_QUALITY,
+    COORD_PRECISION_GEOCODE,
+    COORD_PRECISION_MARINE,
+    COORD_PRECISION_WEATHER,
     DEFAULT_TRAVEL_ADVICE_SOURCE,
-    EARTHQUAKE_DAYS,
-    EARTHQUAKE_MIN_MAGNITUDE,
     EARTHQUAKE_RADIUS_KM,
+    GDACS_ALERT_GREEN,
+    GDACS_ALERT_LEVELS,
+    NATURAL_EVENT_RADIUS_KM,
     REQUEST_TIMEOUT,
     TRAVEL_ADVICE_SOURCE_UK,
 )
 from .models import (
-    CurrencyInfo,
+    AuroraActivity,
     Earthquake,
     EarthquakeInfo,
+    ExchangeRates,
     Holiday,
     HolidayInfo,
+    KpForecast,
+    MarineData,
+    NaturalEvent,
     Place,
     TravelAdvisory,
     WeatherData,
 )
+from .tide import build_tide
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,7 +74,14 @@ TRAVEL_ADVICE_URL = "https://www.auswaertiges-amt.de/opendata/travelwarning"
 TRAVEL_ADVICE_PAGE_URL = "https://www.auswaertiges-amt.de/de/ReiseUndSicherheit"
 UK_FCDO_API_URL = "https://www.gov.uk/api/content/foreign-travel-advice"
 UK_FCDO_PAGE_URL = "https://www.gov.uk/foreign-travel-advice"
-USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
+# Worldwide lists: which part of them is of interest stays private.
+USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson"
+GDACS_URL = "https://www.gdacs.org/xml/rss.xml"
+AURORA_URL = "https://services.swpc.noaa.gov/json/planetary_k_index_1m.json"
+AURORA_OVATION_URL = "https://services.swpc.noaa.gov/json/ovation_aurora_latest.json"
+AURORA_FORECAST_URL = (
+    "https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json"
+)
 
 # Country codes whose English name in countries.yaml differs from the GOV.UK slug.
 _FCDO_SLUGS: dict[str, str] = {
@@ -86,7 +115,8 @@ CURRENT_FIELDS = (
     "wind_direction_10m",
     "wind_gusts_10m",
     "uv_index",
-    "is_day",
+    "snow_depth",
+    "snowfall",
 )
 HOURLY_FIELDS = (
     "temperature_2m",
@@ -115,6 +145,7 @@ DAILY_FIELDS = (
     "wind_speed_10m_max",
     "wind_gusts_10m_max",
     "wind_direction_10m_dominant",
+    "snowfall_sum",
 )
 AIR_QUALITY_FIELDS = (
     "european_aqi",
@@ -137,7 +168,32 @@ MARINE_FIELDS = (
     "wave_height",
     "wave_period",
     "wave_direction",
+    "swell_wave_height",
+    "swell_wave_period",
+    "swell_wave_direction",
 )
+SEA_LEVEL_FIELD = "sea_level_height_msl"
+# Yesterday is needed to know the tide before the current one.
+SEA_LEVEL_PAST_DAYS = 1
+SEA_LEVEL_FORECAST_DAYS = 4
+
+# GDACS also lists earthquakes, which the USGS reports faster and in more detail.
+_GDACS_CATEGORIES: dict[str, tuple[str, str]] = {
+    "TC": (CATEGORY_CYCLONE, "Tropical cyclone"),
+    "FL": (CATEGORY_FLOOD, "Flood"),
+    "VO": (CATEGORY_VOLCANO, "Volcanic eruption"),
+    "WF": (CATEGORY_WILDFIRE, "Wildfire"),
+    "DR": (CATEGORY_DROUGHT, "Drought"),
+}
+_GDACS_NAMESPACES = {
+    "gdacs": "http://www.gdacs.org",
+    "geo": "http://www.w3.org/2003/01/geo/wgs84_pos#",
+}
+
+# NOAA restarts the running Kp estimate at zero every three hours and lets it
+# build up again, so only the maximum of a full interval is meaningful.
+_KP_WINDOW = timedelta(hours=3)
+_KP_MAX_AGE = timedelta(hours=6)
 
 # The advisory article is HTML. Every country page starts with the same
 # boilerplate info box, which is dropped before the text is shortened.
@@ -172,14 +228,20 @@ def _get_nominatim_lock() -> asyncio.Lock:
 class VacationModeApiError(Exception):
     """Raised when a data source cannot be queried."""
 
+    def __init__(self, message: str, *, status: int | None = None) -> None:
+        """Initialise the API error."""
+        super().__init__(message)
+        self.status = status
 
-async def _fetch_json(
+
+async def _fetch[T](
     session: ClientSession,
     url: str,
+    read: Callable[[aiohttp.ClientResponse], Awaitable[T]],
     params: dict[str, Any] | None = None,
     headers: dict[str, str] | None = None,
-) -> Any:
-    """Fetch and decode a JSON document."""
+) -> T:
+    """Request a document and turn every failure into an API error."""
     try:
         async with session.get(
             url,
@@ -188,8 +250,10 @@ async def _fetch_json(
             timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT),
         ) as response:
             if response.status != 200:
-                raise VacationModeApiError(f"{url} returned HTTP {response.status}")
-            return await response.json(content_type=None)
+                raise VacationModeApiError(
+                    f"{url} returned HTTP {response.status}", status=response.status
+                )
+            return await read(response)
     except TimeoutError as err:
         raise VacationModeApiError(f"{url} timed out") from err
     except aiohttp.ClientError as err:
@@ -198,19 +262,74 @@ async def _fetch_json(
         raise VacationModeApiError(f"{url} returned invalid JSON: {err}") from err
 
 
-def _tzinfo(offset_seconds: int) -> timezone:
-    """Build a fixed offset timezone for the target location."""
+async def _fetch_json(
+    session: ClientSession,
+    url: str,
+    params: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+) -> Any:
+    """Fetch and decode a JSON document."""
+    return await _fetch(
+        session,
+        url,
+        lambda response: response.json(content_type=None),
+        params,
+        headers,
+    )
+
+
+def _number(value: Any) -> float | None:
+    """Return a finite number, also from the strings some sources send."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    try:
+        number = float(value)
+    except ValueError:
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _parse_utc(value: Any) -> datetime | None:
+    """Parse an ISO timestamp, treating a missing offset as UTC."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def _parse_http_date(value: str) -> datetime | None:
+    """Parse a timestamp such as "Thu, 31 Dec 2026 02:17:00 GMT"."""
+    try:
+        return parsedate_to_datetime(value).astimezone(UTC)
+    except ValueError:
+        return None
+
+
+async def _async_tzinfo(offset_seconds: int, timezone_name: str | None) -> tzinfo:
+    """Resolve the IANA timezone name, falling back to a fixed UTC offset."""
+    if timezone_name and (resolved := await dt_util.async_get_time_zone(timezone_name)):
+        return resolved
     return timezone(timedelta(seconds=offset_seconds))
 
 
-def _parse_local(value: str | None, tzinfo: timezone) -> datetime | None:
+def _parse_local(value: str | None, tz: tzinfo) -> datetime | None:
     """Parse a naive Open-Meteo timestamp as local time of the target location."""
     if not value:
         return None
     try:
-        return datetime.fromisoformat(value).replace(tzinfo=tzinfo)
+        return datetime.fromisoformat(value).replace(tzinfo=tz)
     except ValueError:
         return None
+
+
+def _round_coords(
+    latitude: float, longitude: float, precision: int
+) -> tuple[float, float]:
+    """Round coordinates to limit the precision sent to external APIs."""
+    return round(latitude, precision), round(longitude, precision)
 
 
 def _series(payload: dict[str, Any], section: str, key: str) -> list[Any]:
@@ -223,12 +342,13 @@ async def async_get_forecast(
     session: ClientSession, latitude: float, longitude: float
 ) -> WeatherData:
     """Fetch current conditions and the 7 day forecast from Open-Meteo."""
+    lat, lon = _round_coords(latitude, longitude, COORD_PRECISION_WEATHER)
     payload = await _fetch_json(
         session,
         FORECAST_URL,
         {
-            "latitude": latitude,
-            "longitude": longitude,
+            "latitude": lat,
+            "longitude": lon,
             "current": ",".join(CURRENT_FIELDS),
             "hourly": ",".join(HOURLY_FIELDS),
             "daily": ",".join(DAILY_FIELDS),
@@ -240,13 +360,16 @@ async def async_get_forecast(
         raise VacationModeApiError("Open-Meteo returned an unexpected payload")
 
     offset = int(payload.get("utc_offset_seconds") or 0)
-    tzinfo = _tzinfo(offset)
+    timezone_name = payload.get("timezone")
+    tz = await _async_tzinfo(
+        offset, timezone_name if isinstance(timezone_name, str) else None
+    )
     current = {key: payload["current"].get(key) for key in CURRENT_FIELDS}
 
     times = _series(payload, "daily", "time")
     daily = [
         {
-            "datetime": _parse_local(f"{day}T00:00", tzinfo),
+            "datetime": _parse_local(f"{day}T00:00", tz),
             "weather_code": _at(payload, "daily", "weather_code", index),
             "native_temperature": _at(payload, "daily", "temperature_2m_max", index),
             "native_templow": _at(payload, "daily", "temperature_2m_min", index),
@@ -263,8 +386,9 @@ async def async_get_forecast(
                 payload, "daily", "wind_gusts_10m_max", index
             ),
             "wind_bearing": _at(payload, "daily", "wind_direction_10m_dominant", index),
-            "sunrise": _parse_local(_at(payload, "daily", "sunrise", index), tzinfo),
-            "sunset": _parse_local(_at(payload, "daily", "sunset", index), tzinfo),
+            "snowfall_sum": _at(payload, "daily", "snowfall_sum", index),
+            "sunrise": _parse_local(_at(payload, "daily", "sunrise", index), tz),
+            "sunset": _parse_local(_at(payload, "daily", "sunset", index), tz),
         }
         for index, day in enumerate(times)
     ]
@@ -272,7 +396,7 @@ async def async_get_forecast(
     hourly_times = _series(payload, "hourly", "time")
     hourly = [
         {
-            "datetime": _parse_local(stamp, tzinfo),
+            "datetime": _parse_local(stamp, tz),
             "weather_code": _at(payload, "hourly", "weather_code", index),
             "native_temperature": _at(payload, "hourly", "temperature_2m", index),
             "native_apparent_temperature": _at(
@@ -294,6 +418,13 @@ async def async_get_forecast(
     ]
 
     first_day = daily[0] if daily else {}
+    raw_elevation = payload.get("elevation")
+    elevation = (
+        float(raw_elevation)
+        if isinstance(raw_elevation, (int, float))
+        and not isinstance(raw_elevation, bool)
+        else None
+    )
     return WeatherData(
         current=current,
         daily=daily,
@@ -302,6 +433,7 @@ async def async_get_forecast(
         sunset=first_day.get("sunset"),
         utc_offset_seconds=offset,
         timezone=payload.get("timezone"),
+        elevation=elevation,
     )
 
 
@@ -317,12 +449,13 @@ async def async_get_air_quality(
     session: ClientSession, latitude: float, longitude: float
 ) -> dict[str, float | None]:
     """Fetch air quality and pollen values from Open-Meteo."""
+    lat, lon = _round_coords(latitude, longitude, COORD_PRECISION_AIR_QUALITY)
     payload = await _fetch_json(
         session,
         AIR_QUALITY_URL,
         {
-            "latitude": latitude,
-            "longitude": longitude,
+            "latitude": lat,
+            "longitude": lon,
             "current": ",".join(AIR_QUALITY_FIELDS),
             "timezone": "auto",
         },
@@ -333,33 +466,54 @@ async def async_get_air_quality(
     return {key: current.get(key) for key in AIR_QUALITY_FIELDS}
 
 
+def _sea_levels(payload: dict[str, Any]) -> list[tuple[datetime, float]]:
+    """Read the hourly sea level, skipping hours the model does not cover."""
+    return [
+        (dt_util.utc_from_timestamp(stamp), level)
+        for stamp, raw in zip(
+            _series(payload, "hourly", "time"),
+            _series(payload, "hourly", SEA_LEVEL_FIELD),
+            strict=False,
+        )
+        if (level := _number(raw)) is not None and isinstance(stamp, (int, float))
+    ]
+
+
 async def async_get_marine(
     session: ClientSession, latitude: float, longitude: float
-) -> dict[str, float | None] | None:
-    """Fetch marine conditions, or None when the location is not coastal."""
+) -> MarineData | None:
+    """Fetch sea conditions and tides, or None when the location is not coastal."""
+    lat, lon = _round_coords(latitude, longitude, COORD_PRECISION_MARINE)
     try:
         payload = await _fetch_json(
             session,
             MARINE_URL,
             {
-                "latitude": latitude,
-                "longitude": longitude,
+                "latitude": lat,
+                "longitude": lon,
                 "current": ",".join(MARINE_FIELDS),
-                "timezone": "auto",
+                "hourly": SEA_LEVEL_FIELD,
+                "past_days": SEA_LEVEL_PAST_DAYS,
+                "forecast_days": SEA_LEVEL_FORECAST_DAYS,
+                # Unlike local times these stay unambiguous on clock changes.
+                "timeformat": "unixtime",
             },
         )
     except VacationModeApiError as err:
         # Inland coordinates are answered with HTTP 400 rather than empty data.
-        _LOGGER.debug("No marine data for %s/%s: %s", latitude, longitude, err)
-        return None
+        if err.status == 400:
+            _LOGGER.debug("No marine data for %s/%s: %s", lat, lon, err)
+            return None
+        raise
 
     current = payload.get("current") if isinstance(payload, dict) else None
     if not isinstance(current, dict):
         return None
     values = {key: current.get(key) for key in MARINE_FIELDS}
-    if all(value is None for value in values.values()):
+    tide = build_tide(_sea_levels(payload))
+    if tide is None and all(value is None for value in values.values()):
         return None
-    return values
+    return MarineData(current=values, tide=tide)
 
 
 async def async_reverse_geocode(
@@ -372,18 +526,19 @@ async def async_reverse_geocode(
     """Resolve coordinates to a place using Nominatim."""
     global _nominatim_last_call  # noqa: PLW0603
 
+    lat, lon = _round_coords(latitude, longitude, COORD_PRECISION_GEOCODE)
     lock = _get_nominatim_lock()
     async with lock:
         elapsed = time.monotonic() - _nominatim_last_call
-        if elapsed < NOMINATIM_MIN_INTERVAL:
+        if NOMINATIM_MIN_INTERVAL > 0 and 0 <= elapsed < NOMINATIM_MIN_INTERVAL:
             await asyncio.sleep(NOMINATIM_MIN_INTERVAL - elapsed)
         try:
             payload = await _fetch_json(
                 session,
                 NOMINATIM_URL,
                 {
-                    "lat": latitude,
-                    "lon": longitude,
+                    "lat": lat,
+                    "lon": lon,
                     "format": "jsonv2",
                     "zoom": 10,
                     "accept-language": language,
@@ -398,6 +553,7 @@ async def async_reverse_geocode(
 
     address = payload["address"]
     country_code = address.get("country_code")
+    region_code = _extract_region_code(address)
     return Place(
         country=address.get("country"),
         country_code=country_code.upper() if country_code else None,
@@ -407,38 +563,77 @@ async def async_reverse_geocode(
         or address.get("municipality"),
         state=address.get("state"),
         display_name=payload.get("display_name"),
+        region_code=region_code,
     )
 
 
+def _extract_region_code(address: dict[str, Any]) -> str | None:
+    """Extract the ISO 3166-2 region code from a Nominatim address dict."""
+    if isinstance(lvl4 := address.get("ISO3166-2-lvl4"), str) and lvl4:
+        return lvl4.upper()
+    for key in sorted(address):
+        if key.startswith("ISO3166-2-lvl"):
+            value = address.get(key)
+            if isinstance(value, str) and value:
+                return value.upper()
+    return None
+
+
+async def async_get_holidays_of_year(
+    session: ClientSession, country_code: str, year: int, region_code: str | None
+) -> list[Holiday]:
+    """Fetch the public holidays of one year that apply to the region."""
+    region = region_code.upper() if region_code else None
+    payload = await _fetch_json(session, f"{NAGER_URL}/{year}/{country_code}")
+    holidays: list[Holiday] = []
+    for item in payload if isinstance(payload, list) else ():
+        try:
+            day = date.fromisoformat(item["date"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        raw_counties = item.get("counties")
+        counties = (
+            tuple(
+                county.upper()
+                for county in raw_counties
+                if isinstance(county, str) and county
+            )
+            if isinstance(raw_counties, list)
+            else ()
+        )
+        nationwide = bool(item.get("global", True))
+        if not nationwide and counties and (region is None or region not in counties):
+            continue
+        holidays.append(
+            Holiday(
+                day=day,
+                name=item.get("name") or "",
+                local_name=item.get("localName") or item.get("name") or "",
+                nationwide=nationwide,
+                counties=counties,
+            )
+        )
+    return holidays
+
+
 async def async_get_holidays(
-    session: ClientSession, country_code: str, today: date
+    session: ClientSession,
+    country_code: str,
+    today: date,
+    *,
+    region_code: str | None = None,
 ) -> HolidayInfo:
     """Fetch public holidays for the current and next year from Nager.Date."""
-    holidays: list[Holiday] = []
-    for year in (today.year, today.year + 1):
-        try:
-            payload = await _fetch_json(session, f"{NAGER_URL}/{year}/{country_code}")
-        except VacationModeApiError as err:
-            if year == today.year:
-                raise
-            # Next year is frequently not published yet.
-            _LOGGER.debug("No holidays for %s/%s: %s", country_code, year, err)
-            continue
-        if not isinstance(payload, list):
-            continue
-        for item in payload:
-            try:
-                day = date.fromisoformat(item["date"])
-            except (KeyError, TypeError, ValueError):
-                continue
-            holidays.append(
-                Holiday(
-                    day=day,
-                    name=item.get("name") or "",
-                    local_name=item.get("localName") or item.get("name") or "",
-                    nationwide=bool(item.get("global", True)),
-                )
-            )
+    holidays = await async_get_holidays_of_year(
+        session, country_code, today.year, region_code
+    )
+    try:
+        holidays += await async_get_holidays_of_year(
+            session, country_code, today.year + 1, region_code
+        )
+    except VacationModeApiError as err:
+        # Next year is frequently not published yet.
+        _LOGGER.debug("No holidays for %s/%s: %s", country_code, today.year + 1, err)
 
     holidays.sort(key=lambda holiday: holiday.day)
     return HolidayInfo(
@@ -449,28 +644,31 @@ async def async_get_holidays(
     )
 
 
-async def async_get_exchange_rate(
-    session: ClientSession, base: str, target: str
-) -> CurrencyInfo:
-    """Fetch the exchange rate between two currencies from open.er-api.com."""
-    if base == target:
-        return CurrencyInfo(base=base, target=target, rate=1.0, day=None)
-
+async def async_get_exchange_rates(session: ClientSession, base: str) -> ExchangeRates:
+    """Fetch every exchange rate of a currency from open.er-api.com."""
     payload = await _fetch_json(session, f"{EXCHANGE_RATE_URL}/{base}")
     rates = payload.get("rates") if isinstance(payload, dict) else None
     if (
         not isinstance(payload, dict)
         or payload.get("result") != "success"
         or not isinstance(rates, dict)
-        or target not in rates
     ):
-        raise VacationModeApiError(f"No exchange rate for {base}/{target}")
+        raise VacationModeApiError(f"No exchange rates for {base}")
 
     try:
         day = datetime.fromtimestamp(payload["time_last_update_unix"], tz=UTC).date()
     except (KeyError, TypeError, ValueError, OSError):
         day = None
-    return CurrencyInfo(base=base, target=target, rate=float(rates[target]), day=day)
+    return ExchangeRates(
+        base=base,
+        rates={
+            code: rate
+            for code, raw in rates.items()
+            if (rate := _number(raw)) is not None and rate > 0
+        }
+        | {base: 1.0},
+        day=day,
+    )
 
 
 def _plain_text(value: str | None, limit: int) -> str | None:
@@ -704,51 +902,68 @@ async def async_get_travel_advice(
     return await _async_travel_advice_de(session, country_code, iso3)
 
 
+def _distance_km(
+    latitude: float, longitude: float, other: tuple[float, float]
+) -> float | None:
+    """Return the distance to another point in kilometres."""
+    metres = location_distance(latitude, longitude, *other)
+    return round(metres / 1000, 1) if metres is not None else None
+
+
+def _point(feature: dict[str, Any]) -> tuple[float, float] | None:
+    """Return latitude and longitude of a GeoJSON point feature."""
+    geometry = feature.get("geometry")
+    if not isinstance(geometry, dict) or geometry.get("type") != "Point":
+        return None
+    coordinates = geometry.get("coordinates")
+    if not isinstance(coordinates, list) or len(coordinates) < 2:
+        return None
+    longitude, latitude = _number(coordinates[0]), _number(coordinates[1])
+    if latitude is None or longitude is None:
+        return None
+    return latitude, longitude
+
+
 async def async_get_earthquakes(
     session: ClientSession, latitude: float, longitude: float
 ) -> EarthquakeInfo:
-    """Fetch recent seismic events around the location from the USGS."""
-    start = dt_util.utcnow() - timedelta(days=EARTHQUAKE_DAYS)
-    payload = await _fetch_json(
-        session,
-        USGS_URL,
-        {
-            "format": "geojson",
-            "latitude": latitude,
-            "longitude": longitude,
-            "maxradiuskm": EARTHQUAKE_RADIUS_KM,
-            "starttime": start.strftime("%Y-%m-%dT%H:%M:%S"),
-            "minmagnitude": EARTHQUAKE_MIN_MAGNITUDE,
-            "orderby": "magnitude",
-        },
-    )
+    """Fetch the worldwide USGS feed and keep the earthquakes in the vicinity."""
+    payload = await _fetch_json(session, USGS_URL)
     features = payload.get("features") if isinstance(payload, dict) else None
     if not isinstance(features, list):
         raise VacationModeApiError("USGS returned an unexpected payload")
 
     events: list[Earthquake] = []
     for feature in features:
+        if not isinstance(feature, dict) or (point := _point(feature)) is None:
+            continue
         properties = feature.get("properties") or {}
-        coordinates = (feature.get("geometry") or {}).get("coordinates") or []
-        magnitude = properties.get("mag")
-        if magnitude is None:
+        # The feed also contains quarry blasts and explosions.
+        if properties.get("type", "earthquake") != "earthquake":
+            continue
+        magnitude = _number(properties.get("mag"))
+        distance_km = _distance_km(latitude, longitude, point)
+        if (
+            magnitude is None
+            or distance_km is None
+            or distance_km > EARTHQUAKE_RADIUS_KM
+        ):
             continue
         event_time = None
-        if (stamp := properties.get("time")) is not None:
+        if (stamp := _number(properties.get("time"))) is not None:
             event_time = dt_util.utc_from_timestamp(stamp / 1000)
-        distance_km = None
-        if len(coordinates) >= 2:
-            metres = location_distance(
-                latitude, longitude, coordinates[1], coordinates[0]
-            )
-            distance_km = round(metres / 1000, 1) if metres is not None else None
+        coordinates = feature["geometry"]["coordinates"]
         events.append(
             Earthquake(
-                magnitude=float(magnitude),
+                magnitude=magnitude,
                 place=properties.get("place"),
                 time=event_time,
                 distance_km=distance_km,
                 url=properties.get("url"),
+                event_id=feature.get("id"),
+                latitude=point[0],
+                longitude=point[1],
+                depth_km=_number(coordinates[2]) if len(coordinates) > 2 else None,
             )
         )
 
@@ -757,4 +972,224 @@ async def async_get_earthquakes(
         count=len(events),
         strongest=events[0] if events else None,
         events=events,
+    )
+
+
+def _parse_gdacs(body: bytes) -> list[NaturalEvent]:
+    """Read the current events from the GDACS feed."""
+    events: list[NaturalEvent] = []
+    for item in ElementTree.fromstring(body).iter("item"):
+
+        def _text(tag: str, item: ElementTree.Element = item) -> str:
+            return (item.findtext(tag, namespaces=_GDACS_NAMESPACES) or "").strip()
+
+        event_type = _text("gdacs:eventtype").upper()
+        event_id = _text("gdacs:eventid")
+        latitude = _number(_text("geo:Point/geo:lat"))
+        longitude = _number(_text("geo:Point/geo:long"))
+        if (
+            event_type not in _GDACS_CATEGORIES
+            or not event_id
+            or latitude is None
+            or longitude is None
+            # The feed keeps events for a while after they are over.
+            or _text("gdacs:iscurrent").lower() != "true"
+        ):
+            continue
+
+        category, label = _GDACS_CATEGORIES[event_type]
+        # Cyclones and volcanoes have names, the others are told apart by country.
+        # A drought is "named" after its country and year.
+        proper_name = _text("gdacs:eventname") if event_type in ("TC", "VO") else ""
+        country = _text("gdacs:country")
+        if proper_name:
+            name = f"{label} {proper_name}"
+        elif country:
+            name = f"{label} in {country}"
+        else:
+            name = label
+        alert_level = _text("gdacs:alertlevel").lower()
+        severity = _text("gdacs:severity")
+        events.append(
+            NaturalEvent(
+                event_id=f"{event_type}{event_id}",
+                category=category,
+                name=name,
+                alert_level=(
+                    alert_level
+                    if alert_level in GDACS_ALERT_LEVELS
+                    else GDACS_ALERT_GREEN
+                ),
+                latitude=latitude,
+                longitude=longitude,
+                distance_km=None,
+                # Floods are always reported with a meaningless "Magnitude 0".
+                severity=(severity if severity and severity != "Magnitude 0" else None),
+                started=_parse_http_date(_text("gdacs:fromdate")),
+                updated=_parse_http_date(_text("gdacs:datemodified")),
+                url=_text("link").replace("http://", "https://", 1) or None,
+            )
+        )
+    return events
+
+
+async def async_get_natural_events(session: ClientSession) -> list[NaturalEvent]:
+    """Fetch the worldwide list of current events from GDACS.
+
+    The feed is the only complete source: the JSON API of GDACS either stops
+    after 100 events or adds megabytes of polygons.
+    """
+    body = await _fetch(session, GDACS_URL, lambda response: response.read())
+    try:
+        return await asyncio.get_running_loop().run_in_executor(
+            None, _parse_gdacs, body
+        )
+    except ElementTree.ParseError as err:
+        raise VacationModeApiError(f"GDACS returned invalid data: {err}") from err
+
+
+def natural_events_nearby(
+    events: list[NaturalEvent], latitude: float, longitude: float
+) -> list[NaturalEvent]:
+    """Keep the events in the vicinity, most severe and closest first."""
+    nearby = [
+        (distance_km, event)
+        for event in events
+        if (
+            distance_km := _distance_km(
+                latitude, longitude, (event.latitude, event.longitude)
+            )
+        )
+        is not None
+        and distance_km <= NATURAL_EVENT_RADIUS_KM
+    ]
+    nearby.sort(
+        key=lambda item: (-GDACS_ALERT_LEVELS.index(item[1].alert_level), item[0])
+    )
+    return [replace(event, distance_km=distance_km) for distance_km, event in nearby]
+
+
+def _current_kp(payload: Any) -> tuple[float, datetime] | None:
+    """Return the highest running Kp estimate of the last three hours."""
+    entries = [
+        (stamp, kp_index)
+        for entry in (payload if isinstance(payload, list) else ())
+        if isinstance(entry, dict)
+        and (stamp := _parse_utc(entry.get("time_tag"))) is not None
+        and (
+            kp_index := _number(
+                entry["estimated_kp"]
+                if entry.get("estimated_kp") is not None
+                else entry.get("kp_index")
+            )
+        )
+        is not None
+    ]
+    if not entries:
+        return None
+    latest = max(stamp for stamp, _ in entries)
+    if dt_util.utcnow() - latest > _KP_MAX_AGE:
+        return None
+    return (
+        round(
+            max(kp_index for stamp, kp_index in entries if latest - stamp < _KP_WINDOW),
+            2,
+        ),
+        latest,
+    )
+
+
+def _kp_forecast(payload: Any) -> list[KpForecast]:
+    """Read the Kp forecast, from objects as well as from the older table."""
+    if not isinstance(payload, list):
+        return []
+    rows = payload
+    if rows and isinstance(rows[0], list):
+        header, *values = rows
+        rows = [dict(zip(header, row, strict=False)) for row in values]
+    forecast = [
+        KpForecast(
+            start=start, kp_index=kp_index, status=str(row.get("observed") or "")
+        )
+        for row in rows
+        if isinstance(row, dict)
+        and (start := _parse_utc(row.get("time_tag"))) is not None
+        and (kp_index := _number(row.get("kp"))) is not None
+    ]
+    return sorted(forecast, key=lambda block: block.start)
+
+
+def _parse_ovation(
+    body: bytes,
+) -> tuple[list[tuple[float, float, float]], datetime | None]:
+    """Decode the global aurora grid and drop the cells without any aurora."""
+    payload = json.loads(body)
+    coordinates = payload.get("coordinates") if isinstance(payload, dict) else None
+    if not isinstance(coordinates, list) or not coordinates:
+        raise ValueError("no coordinates")
+    try:
+        cells = [
+            (float(longitude), float(latitude), float(probability))
+            for longitude, latitude, probability in coordinates
+            # The published grid contains stray values along the equator.
+            if probability > 0 and abs(latitude) >= LOWEST_CELL_LATITUDE
+        ]
+    except TypeError as err:
+        raise ValueError("malformed grid") from err
+    return cells, _parse_utc(payload.get("Forecast Time"))
+
+
+async def _async_ovation(
+    session: ClientSession,
+) -> tuple[list[tuple[float, float, float]], datetime | None]:
+    """Fetch the worldwide OVATION nowcast."""
+    body = await _fetch(session, AURORA_OVATION_URL, lambda response: response.read())
+    try:
+        # Almost one megabyte of JSON, too much for the event loop.
+        return await asyncio.get_running_loop().run_in_executor(
+            None, _parse_ovation, body
+        )
+    except ValueError as err:
+        raise VacationModeApiError(f"OVATION returned invalid data: {err}") from err
+
+
+async def async_get_aurora(session: ClientSession) -> AuroraActivity:
+    """Fetch the worldwide geomagnetic activity from NOAA SWPC.
+
+    The Kp index is all that is strictly required. The nowcast and the forecast
+    refine the estimate and may each fail on their own.
+    """
+    current, forecast_payload, ovation = await asyncio.gather(
+        _fetch_json(session, AURORA_URL),
+        _fetch_json(session, AURORA_FORECAST_URL),
+        _async_ovation(session),
+        return_exceptions=True,
+    )
+    for result in (current, forecast_payload, ovation):
+        if isinstance(result, VacationModeApiError):
+            _LOGGER.debug("Aurora source unavailable: %s", result)
+        elif isinstance(result, BaseException):
+            raise result
+
+    forecast = _kp_forecast(forecast_payload)
+    if (measured := _current_kp(current)) is not None:
+        kp_index, observed_at = measured
+    else:
+        now = dt_util.utcnow()
+        block = next(
+            (b for b in forecast if b.start <= now < b.start + KP_INTERVAL), None
+        )
+        if block is None:
+            if isinstance(current, VacationModeApiError):
+                raise current
+            raise VacationModeApiError("NOAA SWPC response contained no Kp index")
+        kp_index, observed_at = block.kp_index, block.start
+
+    nowcast, nowcast_at = ovation if isinstance(ovation, tuple) else (None, None)
+    return AuroraActivity(
+        kp_index=kp_index,
+        observed_at=observed_at,
+        nowcast=nowcast,
+        nowcast_at=nowcast_at,
+        kp_forecast=forecast,
     )

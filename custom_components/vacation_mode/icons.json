@@ -1,0 +1,34 @@
+{
+  "entity": {
+    "calendar": {
+      "holidays": { "default": "mdi:calendar-star" }
+    },
+    "event": {
+      "country_changed": { "default": "mdi:passport" },
+      "new_warning": { "default": "mdi:alert-decagram-outline" }
+    },
+    "sensor": {
+      "aurora_chance": { "default": "mdi:aurora" },
+      "aurora_kp": { "default": "mdi:magnet" },
+      "aurora_probability": { "default": "mdi:aurora" },
+      "aurora_tonight": { "default": "mdi:weather-night" },
+      "next_high_tide": { "default": "mdi:waves-arrow-up" },
+      "next_low_tide": { "default": "mdi:waves" },
+      "sea_level": { "default": "mdi:waves" },
+      "tide": {
+        "default": "mdi:waves",
+        "state": {
+          "falling": "mdi:arrow-down-bold",
+          "rising": "mdi:arrow-up-bold"
+        }
+      }
+    }
+  },
+  "services": {
+    "convert_currency": { "service": "mdi:currency-usd" },
+    "get_aurora_forecast": { "service": "mdi:aurora" },
+    "get_country_info": { "service": "mdi:earth" },
+    "get_tides": { "service": "mdi:waves" },
+    "refresh": { "service": "mdi:refresh" }
+  }
+}

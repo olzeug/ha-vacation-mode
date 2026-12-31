@@ -4,3 +4,52 @@ refresh:
       integration: vacation_mode
     device:
       integration: vacation_mode
+
+convert_currency:
+  fields:
+    amount:
+      required: true
+      example: 250
+      selector:
+        number:
+          min: 0
+          max: 1000000000
+          step: any
+          mode: box
+    from_currency:
+      example: THB
+      selector:
+        text:
+    to_currency:
+      example: EUR
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: vacation_mode
+
+get_tides:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: vacation_mode
+
+get_aurora_forecast:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: vacation_mode
+
+get_country_info:
+  fields:
+    country_code:
+      example: JP
+      selector:
+        country:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: vacation_mode

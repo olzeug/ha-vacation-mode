@@ -133,7 +133,7 @@ async def _setup_and_collect_names(
     [("en", ENGLISH), ("de", GERMAN)],
     ids=["english", "german"],
 )
-@pytest.mark.usefixtures("set_states")
+@pytest.mark.usefixtures("set_states", "entity_registry_enabled_by_default")
 async def test_entity_names_resolve_per_language(
     hass: HomeAssistant,
     mock_sources: aioresponses,

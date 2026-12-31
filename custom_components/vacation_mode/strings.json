@@ -15,17 +15,32 @@
       },
       "modules": {
         "title": "Modules",
-        "description": "Turn off what you do not need. Disabled modules are never queried.",
+        "description": "Turn off what you do not need. Disabled modules are never queried. Detail sensors (such as PM2.5 or next high tide) start deactivated and can be enabled on the device page.",
         "data": {
           "weather": "Weather and forecast",
           "air_quality": "Air quality and pollen",
-          "marine": "Water temperature and waves",
+          "marine": "Water temperature, waves and tides",
           "holidays": "Public holidays",
           "currency": "Exchange rate",
           "travel_advice": "Travel advisory",
           "earthquakes": "Earthquakes nearby",
-          "country_info": "Country facts (emergency number, plug, tap water)",
+          "natural_events": "Storms, floods, volcanoes and wildfires",
+          "aurora": "Northern lights (aurora / Kp index)",
+          "country_info": "Country facts (emergency number, plug, tap water, capital, languages)",
           "travel_advice_source": "Travel advisory source"
+        },
+        "data_description": {
+          "weather": "Weather entity with forecast, plus today's high, rain, snow, sunrise, sunset and local time.",
+          "air_quality": "European air quality index and pollen load, for allergies and outdoor plans.",
+          "marine": "Only near a coast: water temperature, wave height and tide. Tides come from an ocean model and are not suitable for navigation.",
+          "holidays": "Public holidays at the destination as a calendar, the next one and whether today is one.",
+          "currency": "What one unit of your home currency is worth in the local currency.",
+          "travel_advice": "Official advisory level for the country, with summary and source link, plus a yes/no travel warning.",
+          "earthquakes": "Earthquakes of magnitude 2.5 or higher within 500 km in the last 7 days, also shown on the map.",
+          "natural_events": "Current GDACS events within 1000 km, shown as markers on the map.",
+          "aurora": "Chance to see the northern or southern lights, now and tonight.",
+          "country_info": "Emergency number, calling code, capital, languages, plug type with mains voltage, and whether tap water is safe.",
+          "travel_advice_source": "Who publishes the advisory. This also decides the language of its text."
         }
       }
     },
@@ -44,14 +59,31 @@
           "home_currency": "Home currency",
           "weather": "Weather and forecast",
           "air_quality": "Air quality and pollen",
-          "marine": "Water temperature and waves",
+          "marine": "Water temperature, waves and tides",
           "holidays": "Public holidays",
           "currency": "Exchange rate",
           "travel_advice": "Travel advisory",
           "earthquakes": "Earthquakes nearby",
-          "country_info": "Country facts (emergency number, plug, tap water)",
+          "natural_events": "Storms, floods, volcanoes and wildfires",
+          "aurora": "Northern lights (aurora / Kp index)",
+          "country_info": "Country facts (emergency number, plug, tap water, capital, languages)",
           "travel_advice_source": "Travel advisory source"
-        }
+        },
+        "data_description": {
+          "home_currency": "ISO 4217 code the exchange rate is calculated from, for example EUR.",
+          "weather": "Weather entity with forecast, plus today's high, rain, snow, sunrise, sunset and local time.",
+          "air_quality": "European air quality index and pollen load, for allergies and outdoor plans.",
+          "marine": "Only near a coast: water temperature, wave height and tide. Tides come from an ocean model and are not suitable for navigation.",
+          "holidays": "Public holidays at the destination as a calendar, the next one and whether today is one.",
+          "currency": "What one unit of your home currency is worth in the local currency.",
+          "travel_advice": "Official advisory level for the country, with summary and source link, plus a yes/no travel warning.",
+          "earthquakes": "Earthquakes of magnitude 2.5 or higher within 500 km in the last 7 days, also shown on the map.",
+          "natural_events": "Current GDACS events within 1000 km, shown as markers on the map.",
+          "aurora": "Chance to see the northern or southern lights, now and tonight.",
+          "country_info": "Emergency number, calling code, capital, languages, plug type with mains voltage, and whether tap water is safe.",
+          "travel_advice_source": "Who publishes the advisory. This also decides the language of its text."
+        },
+        "description": "Turn off what you do not need. Disabled modules are never queried. Detail sensors (such as PM2.5 or next high tide) start deactivated and can be enabled on the device page."
       }
     },
     "error": {
@@ -70,6 +102,62 @@
     "refresh": {
       "name": "Refresh",
       "description": "Fetches all data sources again, ignoring the cached results. Without a target every Vacation Mode entry is refreshed."
+    },
+    "convert_currency": {
+      "name": "Convert currency",
+      "description": "Converts an amount with the current exchange rates. The calculation happens locally, the amount never leaves Home Assistant.",
+      "fields": {
+        "amount": {
+          "name": "Amount",
+          "description": "Amount to convert."
+        },
+        "from_currency": {
+          "name": "From currency",
+          "description": "ISO 4217 code of the amount. Defaults to the local currency at the destination."
+        },
+        "to_currency": {
+          "name": "To currency",
+          "description": "ISO 4217 code to convert to. Defaults to the home currency."
+        },
+        "config_entry_id": {
+          "name": "Traveller",
+          "description": "Only needed when several travellers are configured."
+        }
+      }
+    },
+    "get_tides": {
+      "name": "Get tides",
+      "description": "Returns the coming high and low tides and the hourly sea level. Modelled values, not suitable for navigation.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Traveller",
+          "description": "Only needed when several travellers are configured."
+        }
+      }
+    },
+    "get_aurora_forecast": {
+      "name": "Get aurora forecast",
+      "description": "Returns the chance to see the aurora in the coming nights and the Kp forecast behind it.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Traveller",
+          "description": "Only needed when several travellers are configured."
+        }
+      }
+    },
+    "get_country_info": {
+      "name": "Get country facts",
+      "description": "Returns emergency numbers, calling code, capital, languages, plug types, mains voltage, currency and tap water rating of a country. Works offline.",
+      "fields": {
+        "country_code": {
+          "name": "Country",
+          "description": "Country to look up. Defaults to the country the traveller is in."
+        },
+        "config_entry_id": {
+          "name": "Traveller",
+          "description": "Only needed when several travellers are configured and no country is given."
+        }
+      }
     }
   },
   "exceptions": {
@@ -81,13 +169,37 @@
     },
     "no_coordinates": {
       "message": "No coordinates are available yet for {entities}."
+    },
+    "entry_required": {
+      "message": "Several travellers are configured. Specify which one is meant."
+    },
+    "module_disabled": {
+      "message": "The module {module} is turned off for this traveller."
+    },
+    "unknown_local_currency": {
+      "message": "The local currency is not known. Specify the currency to convert from."
+    },
+    "unknown_currency": {
+      "message": "There is no exchange rate for {currency}."
+    },
+    "source_failed": {
+      "message": "The data source did not answer: {error}"
+    },
+    "unknown_current_country": {
+      "message": "The current country is not known. Specify a country."
+    },
+    "unknown_country": {
+      "message": "There are no facts about the country {country}."
     }
   },
   "entity": {
     "sensor": {
       "distance_home": { "name": "Distance from home" },
+      "trip_duration": { "name": "Trip duration" },
       "country": { "name": "Country" },
       "temperature_max": { "name": "Maximum temperature today" },
+      "snow_depth": { "name": "Snow depth" },
+      "elevation": { "name": "Elevation" },
       "sunrise": { "name": "Sunrise" },
       "sunset": { "name": "Sunset" },
       "time_difference": { "name": "Time difference" },
@@ -96,6 +208,16 @@
       "pollen": { "name": "Pollen" },
       "water_temperature": { "name": "Water temperature" },
       "wave_height": { "name": "Wave height" },
+      "tide": {
+        "name": "Tide",
+        "state": {
+          "rising": "Rising",
+          "falling": "Falling"
+        }
+      },
+      "sea_level": { "name": "Sea level" },
+      "next_high_tide": { "name": "Next high tide" },
+      "next_low_tide": { "name": "Next low tide" },
       "next_holiday": { "name": "Next public holiday" },
       "next_holiday_date": { "name": "Next public holiday date" },
       "exchange_rate": { "name": "Exchange rate" },
@@ -109,6 +231,26 @@
         }
       },
       "earthquake_count": { "name": "Earthquakes (7 days)" },
+      "aurora_kp": { "name": "Aurora Kp index" },
+      "aurora_chance": {
+        "name": "Aurora chance",
+        "state": {
+          "none": "None",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High"
+        }
+      },
+      "aurora_tonight": {
+        "name": "Aurora tonight",
+        "state": {
+          "none": "None",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High"
+        }
+      },
+      "aurora_probability": { "name": "Aurora probability" },
       "emergency_number": { "name": "Emergency number" },
       "plug_type": { "name": "Plug type" }
     },
@@ -116,6 +258,33 @@
       "holiday_today": { "name": "Public holiday today" },
       "tap_water": { "name": "Tap water" },
       "travel_warning": { "name": "Travel warning" }
+    },
+    "calendar": {
+      "holidays": { "name": "Public holidays" }
+    },
+    "event": {
+      "country_changed": {
+        "name": "Country changed",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "country_changed": "Country changed"
+            }
+          }
+        }
+      },
+      "new_warning": {
+        "name": "New warning",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "travel_advisory": "Travel advisory",
+              "earthquake": "Earthquake",
+              "natural_event": "Natural event"
+            }
+          }
+        }
+      }
     },
     "weather": {
       "weather": { "name": "Weather {location}" }
