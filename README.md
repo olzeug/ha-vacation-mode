@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="custom_components/vacation_mode/brand/icon.png" alt="Vacation Mode" width="120">
+<img src="custom_components/vacation_mode/brand/icon.png" alt="" width="112">
 
 <h1>Vacation Mode</h1>
 
-<p><em>Travel context for Home Assistant, straight from where your people are.</em></p>
+<p><strong>Travel context for Home Assistant, based on where your people actually are.</strong></p>
 
 <p>
   <a href="https://github.com/olzeug/ha-vacation-mode/actions/workflows/ci.yml"><img src="https://github.com/olzeug/ha-vacation-mode/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -13,190 +13,175 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
 </p>
 
+<p>
+  <a href="#installation">Installation</a> ·
+  <a href="#dashboard-card">Dashboard card</a> ·
+  <a href="#entities">Entities</a> ·
+  <a href="#events-and-actions">Events &amp; actions</a> ·
+  <a href="#privacy">Privacy</a>
+</p>
+
+<img src="images/cards-themes.png" alt="Vacation Mode card in light theme showing Phuket and in dark theme showing Tromsø" width="760">
+
 </div>
 
-**Vacation Mode** is a Home Assistant integration that follows a `person` or
-`device_tracker` entity and turns their current location into rich travel
-context: weather, snow, elevation, air quality, sea conditions, aurora
-(northern lights), public holidays, exchange rates, official travel advisories,
-earthquakes and country facts such as emergency numbers, plug types and tap
-water safety.
+Vacation Mode follows a `person` or `device_tracker` entity and turns its
+current location into travel context: weather, sea and snow conditions, travel
+advisories, natural hazards, public holidays, exchange rates and practical
+country facts.
 
-Every data source is free and requires **no API key or account**. The
-integration is fully translated into English and German.
+- **No API keys, no accounts.** Every data source is free to use.
+- **Privacy first.** Exact GPS coordinates never leave Home Assistant.
+- **Modular.** A disabled module creates no entities and is never queried.
+- **Ready to use.** Includes a dashboard card with a visual editor.
+- **Bilingual.** Fully translated into English and German.
 
-## Screenshots
+## Features
 
-### Custom Lovelace Card
+| | Module | What you get |
+| :-: | --- | --- |
+| 🌤️ | **Weather** | Current conditions, hourly and 7 day forecast, UV index, sunrise, sunset, local time, snow |
+| 🌿 | **Air quality** | European air quality index, particulates and pollen |
+| 🌊 | **Sea** | Water temperature, waves and tides near the coast |
+| 🛂 | **Travel advisory** | Level, summary and source link from the German Federal Foreign Office or the UK FCDO |
+| 🌍 | **Hazards** | Earthquakes, storms, floods, volcanoes and wildfires, also shown on the map |
+| 🌌 | **Aurora** | Chance to see the northern or southern lights, now and in the coming nights |
+| 📅 | **Holidays** | Holiday calendar of the destination |
+| 💱 | **Currency** | Exchange rate to your home currency and a local converter action |
+| 🔌 | **Country facts** | Emergency numbers, plug types, mains voltage and tap water safety for 245 countries |
 
-<p align="center">
-  <img src="images/card-overview-light.png" alt="Overview card — Light theme (Phuket, Thailand)" width="45%">
-  <img src="images/card-overview-dark.png" alt="Overview card — Dark theme (Tromsø, Norway)" width="45%">
-</p>
-<p align="center">
-  <em><code>overview</code> preset in Light and Dark theme, adapting automatically to your Home Assistant theme.</em>
-</p>
-<p align="center">
-  <img src="images/card-weather.png" alt="Weather & Nature card (Tromsø, Norway)" width="45%">
-  <img src="images/card-details.png" alt="Country Facts & Essentials card (Tokyo, Japan)" width="45%">
-</p>
-<p align="center">
-  <em><code>weather</code> preset (left) and <code>details</code> preset (right).</em>
-</p>
-<p align="center">
-  <img src="images/card-alerts.png" alt="Safety & Status card (Reykjavík, Iceland)" width="45%">
-</p>
-<p align="center">
-  <em><code>alerts</code> preset showing travel advisories, earthquakes, aurora chance and snow depth.</em>
-</p>
-
-### Setup & Entities
-
-<p align="center">
-  <img src="images/config-flow-person.png" alt="Config flow: choose the tracked person" width="45%">
-  <img src="images/config-flow-modules.png" alt="Config flow: enable modules" width="45%">
-</p>
-<p align="center">
-  <em>Setup steps 1 and 2: pick the person or device tracker to follow, then choose which modules to enable.</em>
-</p>
-<p align="center">
-  <img src="images/entities-overview.png" alt="Entities created for a traveller" width="45%">
-</p>
-<p align="center">
-  <em>Some of the entities the integration creates for each tracked traveller.</em>
-</p>
-
-## Highlights
-
-- **Zero setup cost** — no API keys, no accounts, no cost. Point it at a
-  `person` and go.
-- **Weather & air quality** — current conditions plus a 7 day forecast, UV
-  index, pollen, sunrise/sunset. The weather entity and the local time sensor
-  both rename themselves to the current destination (e.g. *Weather Phuket*,
-  *Local time Phuket*).
-- **Official travel advisories** — advisory level, summary and a link to the
-  source article from either the German Federal Foreign Office (*Auswärtiges
-  Amt*, German text) or the UK Foreign, Commonwealth & Development Office
-  (FCDO, English text). Choose your preferred source during setup or in the
-  integration options.
-- **Country facts** — emergency numbers, plug types, mains voltage and tap
-  water safety for 245 countries, bundled with the integration.
-- **Efficient by design** — reverse geocoding only runs on relevant movement,
-  never on every poll, respecting the Nominatim usage policy.
-- **Privacy by design** — raw GPS coordinates never leave Home Assistant.
-  Each outbound API call rounds coordinates to the coarsest precision that
-  still produces accurate results (see [Privacy](#privacy)).
-- **Modular** — enable only the modules you need; a disabled module creates no
-  entities and is never queried.
+Country, distance from home and trip duration are always available.
 
 ## Installation
 
-### HACS (custom repository)
+### HACS (recommended)
 
-1. Open **HACS → Integrations**.
-2. Use the overflow menu (⋮) in the top right and choose **Custom repositories**.
-3. Add `https://github.com/olzeug/ha-vacation-mode` with the category
-   **Integration**, then click **Add**.
-4. Search for **Vacation Mode**, open it and click **Download**.
-5. Restart Home Assistant.
-6. Go to **Settings → Devices & Services → Add Integration** and search for
-   **Vacation Mode**.
+[![Open the repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=olzeug&repository=ha-vacation-mode&category=integration)
 
-### Manual
+Or add it by hand:
 
-1. Download the latest `vacation_mode.zip` from the
-   [releases page](https://github.com/olzeug/ha-vacation-mode/releases), or copy
-   the folder from a checkout of this repository.
-2. Place the contents so that the result looks like this:
-
-   ```text
-   <config>/custom_components/vacation_mode/__init__.py
-   <config>/custom_components/vacation_mode/manifest.json
-   ...
-   ```
-
-3. Restart Home Assistant.
-4. Go to **Settings → Devices & Services → Add Integration** and search for
-   **Vacation Mode**.
-
-## Configuration
-
-The config flow has two steps:
-
-1. **Person** — the `person` or `device_tracker` entity to follow, and your
-   home currency (ISO 4217, default `EUR`).
-2. **Modules** — one checkbox per module, plus the travel advisory source
-   (`Auswärtiges Amt` in German or `UK FCDO` in English). A disabled module is
-   never queried and creates no entities.
-
-Everything except the tracked person can be changed later through
-**Configure** on the integration entry.
-
-## What it creates
-
-Entity IDs are prefixed with the device name, e.g.
-`sensor.vacation_mode_traveller_maximum_temperature_today`.
+1. In **HACS**, open the menu (⋮) and choose **Custom repositories**.
+2. Add `https://github.com/olzeug/ha-vacation-mode` with the type **Integration**.
+3. Download **Vacation Mode** and restart Home Assistant.
 
 <details>
-<summary>Full entity reference</summary>
+<summary>Manual installation</summary>
 
-Current temperature, apparent temperature, humidity, pressure, wind speed
-and UV index are available as attributes on the `weather.*` entity.
-
-| Entity | Module | Source |
-| --- | --- | --- |
-| `weather.*` (current + 7 day daily and hourly forecast) | Weather | Open-Meteo |
-| `sensor.*_maximum_temperature_today`, `_precipitation` | Weather | Open-Meteo |
-| `sensor.*_snow_depth` (`snowfall` and `snowfall_sum_today` in the attributes) | Weather | Open-Meteo |
-| `sensor.*_elevation` | Weather | Open-Meteo |
-| `sensor.*_sunrise`, `_sunset`, `_time_difference` | Weather | Open-Meteo |
-| `sensor.*_local_time` (`HH:MM` at the destination, updated every minute) | Weather | Open-Meteo |
-| `sensor.*_air_quality_index`, `_pm2_5`, `_pm10`, `_ozone`¹, `_nitrogen_dioxide`¹ | Air quality | Open-Meteo Air Quality |
-| `sensor.*_pollen` (highest of six pollen types, all in the attributes) | Air quality | Open-Meteo Air Quality |
-| `sensor.*_water_temperature`, `_wave_height` (wave & swell period/direction in the attributes) | Marine | Open-Meteo Marine |
-| `sensor.*_country` (city, region and coordinates in the attributes) | always on | Nominatim |
-| `sensor.*_distance_from_home` | always on | `zone.home`, no network access |
-| `sensor.*_trip_duration` (days away from home; persisted across restarts) | always on | local state, no network access |
-| `sensor.*_next_public_holiday` (date, days until in the attributes) | Holidays | Nager.Date |
-| `sensor.*_next_public_holiday_date` | Holidays | Nager.Date |
-| `binary_sensor.*_public_holiday_today` | Holidays | Nager.Date |
-| `sensor.*_exchange_rate` | Currency | ExchangeRate-API |
-| `sensor.*_travel_advisory`, `binary_sensor.*_travel_warning` (summary and link in the attributes)² | Travel advisory | Auswärtiges Amt / UK FCDO |
-| `sensor.*_earthquakes_7_days` (strongest event is `events[0]` in the attributes) | Earthquakes | USGS |
-| `sensor.*_aurora_kp_index`, `_aurora_chance` (`min_latitude`, `observed_at`, `cloud_cover` in the attributes) | Aurora | NOAA SWPC |
-| `sensor.*_emergency_number`, `_plug_type`, `binary_sensor.*_tap_water` | Country facts | bundled data file |
-
-¹ Disabled by default, enable it in the entity settings if you need it.
-
-² Entity names and advisory state labels are translated into English and German.
-The advisory text attributes (`title`, `country`, `summary`, `last_changes`) and
-the linked source page are in the language of the selected source: German for
-Auswärtiges Amt, English for UK FCDO.
-
-Marine data only exists near a coast; inland the module simply reports no
-data instead of failing.
+1. Download `vacation_mode.zip` from the
+   [releases page](https://github.com/olzeug/ha-vacation-mode/releases).
+2. Extract it so that `<config>/custom_components/vacation_mode/manifest.json`
+   exists.
+3. Restart Home Assistant.
 
 </details>
 
-## Actions
+## Configuration
 
-### `vacation_mode.refresh`
+Go to **Settings → Devices & services → Add integration** and search for
+**Vacation Mode**. Setup takes two steps:
 
-Fetches every enabled source again, ignoring the cached results and their
-TTLs — useful when a value went unavailable and you do not want to wait for
-the next poll or cache expiry.
+1. **Person:** the `person` or `device_tracker` to follow, and your home
+   currency (ISO 4217, default `EUR`).
+2. **Modules:** switch on what you need and choose the travel advisory source.
+
+Everything except the tracked person can be changed later with **Configure**.
+Add the integration once per traveller.
+
+## Dashboard card
+
+The integration registers its card automatically. Add it from the card picker
+(**Vacation Mode**) and configure it in the visual editor, or use YAML:
 
 ```yaml
-action: vacation_mode.refresh
-target:
-  device_id: 1a2b3c4d5e6f7890abcdef1234567890
+type: custom:vacation-mode-card
+preset: overview # overview, weather, details, alerts or empty
 ```
 
-Without a target every loaded Vacation Mode entry is refreshed. Because the
-action also re-runs reverse geocoding, do not call it on a schedule — that is
-what the 30 minute poll is for.
+A preset is only a starting point: header, alert rows, chips, range bars and
+grid can each be customised.
 
-## How polling works
+<p align="center">
+  <img src="images/cards-presets.png" alt="Card presets: weather in Sydney, country details in Tokyo and alerts in Reykjavík" width="100%">
+</p>
+<p align="center"><sub><code>weather</code> · <code>details</code> · <code>alerts</code> (slightly customised, shown with sample data)</sub></p>
+
+## Entities
+
+Each traveller becomes one device. Entity IDs are prefixed with its name, for
+example `sensor.vacation_mode_traveller_maximum_temperature_today`.
+
+<details>
+<summary><b>Full entity reference</b></summary>
+
+<br>
+
+| Entity | Module |
+| --- | --- |
+| `sensor.*_country`, `_distance_from_home`, `_trip_duration` | always on |
+| `weather.*` (current, hourly and daily forecast) | Weather |
+| `sensor.*_maximum_temperature_today`, `_precipitation`, `_snow_depth`, `_elevation`¹ | Weather |
+| `sensor.*_sunrise`, `_sunset`, `_local_time`, `_time_difference` | Weather |
+| `sensor.*_air_quality_index`, `_pollen`, `_pm2_5`¹, `_pm10`¹, `_ozone`¹, `_nitrogen_dioxide`¹ | Air quality |
+| `sensor.*_water_temperature`, `_wave_height`, `_tide`, `_sea_level`¹, `_next_high_tide`¹, `_next_low_tide`¹ | Sea |
+| `calendar.*_public_holidays` | Holidays |
+| `sensor.*_next_public_holiday`, `_next_public_holiday_date`¹ | Holidays |
+| `binary_sensor.*_public_holiday_today` | Holidays |
+| `sensor.*_exchange_rate` | Currency |
+| `sensor.*_travel_advisory`, `binary_sensor.*_travel_warning`² | Travel advisory |
+| `sensor.*_earthquakes_7_days` | Earthquakes |
+| `geo_location.*` (one map marker per event) | Earthquakes, natural events |
+| `sensor.*_aurora_chance`, `_aurora_tonight`, `_aurora_kp_index`¹, `_aurora_probability`¹ | Aurora |
+| `sensor.*_emergency_number`, `_plug_type`, `binary_sensor.*_tap_water` | Country facts |
+| `event.*_country_changed` | always on |
+| `event.*_new_warning` | Travel advisory, earthquakes or natural events |
+
+¹ Disabled by default. Enable it on the device page.<br>
+² The advisory text is in the language of the selected source.
+
+Tides are derived from an ocean model and are **not suitable for navigation**.
+Inland, the sea entities are simply unavailable.
+
+</details>
+
+## Events and actions
+
+Two event entities make automations easy: `country_changed` fires at a border
+crossing, `new_warning` fires for a new or stricter travel advisory, a relevant
+earthquake or a natural event.
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.vacation_mode_traveller_new_warning
+actions:
+  - action: notify.notify
+    data:
+      message: >
+        New warning: {{ trigger.to_state.attributes.event_type }}
+```
+
+| Action | Purpose |
+| --- | --- |
+| `vacation_mode.refresh` | Fetch all enabled sources again, ignoring caches |
+| `vacation_mode.convert_currency` | Convert an amount, calculated locally |
+| `vacation_mode.get_tides` | Upcoming high and low tides and hourly sea level |
+| `vacation_mode.get_aurora_forecast` | Aurora chance for the coming nights |
+| `vacation_mode.get_country_info` | Emergency numbers, plugs and more for any country, offline |
+
+All actions except `refresh` return response data:
+
+```yaml
+action: vacation_mode.convert_currency
+data:
+  amount: 250
+  from_currency: THB
+  to_currency: EUR
+response_variable: converted
+```
+
+Avoid calling `refresh` on a schedule. Regular polling already takes care of it.
+
+## How updates work
 
 - The coordinator polls every 30 minutes.
 - It additionally listens to the tracked person. Movement below **10 km**
@@ -216,8 +201,7 @@ what the 30 minute poll is for.
 
 ## Privacy
 
-Because this integration tracks a `person` or `device_tracker`, **data
-minimization** is built in: exact GPS coordinates (typically 5–6 decimal
+The integration tracks a person, so **data minimisation** is built in: exact GPS coordinates (typically 5–6 decimal
 places, accurate to ~0.1–1 m) never leave your Home Assistant instance. Every
 outbound request only includes the coarsest location information that the
 corresponding API actually needs:
@@ -228,11 +212,11 @@ corresponding API actually needs:
 | Open-Meteo (Weather) | Rounded to **2 decimals** | ~1.1 km | Matches weather model grid and elevation resolution |
 | Open-Meteo (Marine) | Rounded to **2 decimals** | ~1.1 km | Keeps coastal vs. inland detection reliable |
 | Open-Meteo (Air Quality) | Rounded to **1 decimal** | ~11 km | Matches regional air quality and pollen model grids |
-| USGS (Earthquakes) | Rounded to **1 decimal** | ~11 km | Negligible compared to the 500 km search radius |
+| USGS, GDACS (Hazards) | None (global feeds) | — | Distances are filtered **locally** |
 | Nager.Date (Holidays) | Country code only (no coordinates) | Country | Public holidays depend only on country and region |
 | ExchangeRate-API | Currency code only (no coordinates) | — | Exchange rates are independent of exact position |
 | Auswärtiges Amt / UK FCDO | None / country slug | Country | Travel advisories are country-level |
-| NOAA SWPC (Aurora) | None (global K-index) | — | Visibility chance is computed **locally** |
+| NOAA SWPC (Aurora) | None (global data) | — | Visibility chance is computed **locally** |
 | Country facts, distance home, trip duration | None (offline) | — | Computed or loaded **locally** from bundled data |
 
 *(Distances above are at the equator; east–west resolution is even coarser at
@@ -265,7 +249,8 @@ The precision constants are defined centrally in
 | [Auswärtiges Amt](https://www.auswaertiges-amt.de/de/ReiseUndSicherheit/reise-und-sicherheitshinweise) | Travel advisories (German, default) | German Federal Foreign Office open data |
 | [UK FCDO](https://www.gov.uk/foreign-travel-advice) | Travel advisories (English, selectable) | Open Government Licence (GOV.UK Content API) |
 | [USGS](https://earthquake.usgs.gov/fdsnws/event/1/) | Earthquakes within 500 km, last 7 days | public domain |
-| [NOAA SWPC](https://www.swpc.noaa.gov/products/planetary-k-index) | Planetary K-index for aurora visibility estimate | public domain |
+| [NOAA SWPC](https://www.swpc.noaa.gov/products/planetary-k-index) | Kp index, Kp forecast and aurora probability | public domain |
+| [GDACS](https://www.gdacs.org/) | Storms, floods, volcanoes, wildfires and droughts within 1000 km | free, attribution required |
 
 `custom_components/vacation_mode/data/countries.yaml` bundles emergency
 numbers, plug types, mains voltage and a tap water rating for 245 countries

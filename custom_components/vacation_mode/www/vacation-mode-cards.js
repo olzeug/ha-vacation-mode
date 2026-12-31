@@ -1754,7 +1754,7 @@
         const kpObj = entities.aurora_kp ? hass.states[entities.aurora_kp] : null;
         const chanceObj = entities.aurora_chance ? hass.states[entities.aurora_chance] : null;
         if (!isAvailable(chanceObj) && !isAvailable(kpObj)) return null;
-        const kp = numVal(kpObj);
+        const kp = numVal(kpObj) ?? chanceObj?.attributes?.kp_index ?? null;
         const chance = chanceObj?.state || kpObj?.attributes?.chance || "none";
         // The integration knows darkness, clouds and latitude; Kp alone does not.
         const active = isAvailable(chanceObj) ? chance !== "none" : kp !== null && kp >= 4;
@@ -1874,10 +1874,14 @@
       }
       case "elevation": {
         const obj = entities.elevation ? hass.states[entities.elevation] : null;
-        if (!isAvailable(obj)) return null;
+        const fromCountry = entities.country ? hass.states[entities.country]?.attributes?.elevation : null;
+        const hasSensor = isAvailable(obj);
+        if (!hasSensor && (fromCountry === null || fromCountry === undefined)) return null;
         return {
-          id, entityId: entities.elevation, icon: "mdi:elevation-rise", color: "var(--vm-accent)",
-          label: strings.elevation, value: formatStateWithUnit(obj, lang, 0), desc: "",
+          id, entityId: hasSensor ? entities.elevation : entities.country, icon: "mdi:elevation-rise", color: "var(--vm-accent)",
+          label: strings.elevation,
+          value: hasSensor ? formatStateWithUnit(obj, lang, 0) : `${formatNumber(fromCountry, lang, 0)} m`,
+          desc: "",
           relevant: true, severity: 0,
         };
       }

@@ -15,7 +15,7 @@
       },
       "modules": {
         "title": "Modules",
-        "description": "Turn off what you do not need. Disabled modules are never queried.",
+        "description": "Turn off what you do not need. Disabled modules are never queried. Detail sensors (such as PM2.5 or next high tide) start deactivated and can be enabled on the device page.",
         "data": {
           "weather": "Weather and forecast",
           "air_quality": "Air quality and pollen",
@@ -30,8 +30,17 @@
           "travel_advice_source": "Travel advisory source"
         },
         "data_description": {
-          "marine": "Tides come from an ocean model: fine for planning a day at the beach, not suitable for navigation.",
-          "natural_events": "Current GDACS events within 1000 km, shown as markers on the map."
+          "weather": "Weather entity with forecast, plus today's high, rain, snow, sunrise, sunset and local time.",
+          "air_quality": "European air quality index and pollen load, for allergies and outdoor plans.",
+          "marine": "Only near a coast: water temperature, wave height and tide. Tides come from an ocean model and are not suitable for navigation.",
+          "holidays": "Public holidays at the destination as a calendar, the next one and whether today is one.",
+          "currency": "What one unit of your home currency is worth in the local currency.",
+          "travel_advice": "Official advisory level for the country, with summary and source link, plus a yes/no travel warning.",
+          "earthquakes": "Earthquakes of magnitude 2.5 or higher within 500 km in the last 7 days, also shown on the map.",
+          "natural_events": "Current GDACS events within 1000 km, shown as markers on the map.",
+          "aurora": "Chance to see the northern or southern lights, now and tonight.",
+          "country_info": "Emergency number, plug type with mains voltage, and whether tap water is safe.",
+          "travel_advice_source": "Who publishes the advisory. This also decides the language of its text."
         }
       }
     },
@@ -61,9 +70,20 @@
           "travel_advice_source": "Travel advisory source"
         },
         "data_description": {
-          "marine": "Tides come from an ocean model: fine for planning a day at the beach, not suitable for navigation.",
-          "natural_events": "Current GDACS events within 1000 km, shown as markers on the map."
-        }
+          "home_currency": "ISO 4217 code the exchange rate is calculated from, for example EUR.",
+          "weather": "Weather entity with forecast, plus today's high, rain, snow, sunrise, sunset and local time.",
+          "air_quality": "European air quality index and pollen load, for allergies and outdoor plans.",
+          "marine": "Only near a coast: water temperature, wave height and tide. Tides come from an ocean model and are not suitable for navigation.",
+          "holidays": "Public holidays at the destination as a calendar, the next one and whether today is one.",
+          "currency": "What one unit of your home currency is worth in the local currency.",
+          "travel_advice": "Official advisory level for the country, with summary and source link, plus a yes/no travel warning.",
+          "earthquakes": "Earthquakes of magnitude 2.5 or higher within 500 km in the last 7 days, also shown on the map.",
+          "natural_events": "Current GDACS events within 1000 km, shown as markers on the map.",
+          "aurora": "Chance to see the northern or southern lights, now and tonight.",
+          "country_info": "Emergency number, plug type with mains voltage, and whether tap water is safe.",
+          "travel_advice_source": "Who publishes the advisory. This also decides the language of its text."
+        },
+        "description": "Turn off what you do not need. Disabled modules are never queried. Detail sensors (such as PM2.5 or next high tide) start deactivated and can be enabled on the device page."
       }
     },
     "error": {
@@ -247,7 +267,9 @@
         "name": "Country changed",
         "state_attributes": {
           "event_type": {
-            "state": { "country_changed": "Country changed" }
+            "state": {
+              "country_changed": "Country changed"
+            }
           }
         }
       },

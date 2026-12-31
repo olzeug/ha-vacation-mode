@@ -15,7 +15,7 @@
       },
       "modules": {
         "title": "Module",
-        "description": "Schalte aus, was du nicht brauchst. Deaktivierte Module werden nie abgefragt.",
+        "description": "Schalte aus, was du nicht brauchst. Deaktivierte Module werden nie abgefragt. Detailsensoren (z. B. PM2,5 oder nächste Flut) sind zunächst deaktiviert und lassen sich auf der Geräteseite aktivieren.",
         "data": {
           "weather": "Wetter und Vorhersage",
           "air_quality": "Luftqualität und Pollen",
@@ -30,8 +30,17 @@
           "travel_advice_source": "Quelle für Sicherheitshinweise"
         },
         "data_description": {
-          "marine": "Die Gezeiten stammen aus einem Meeresmodell: gut genug für die Strandplanung, nicht für die Navigation geeignet.",
-          "natural_events": "Aktuelle GDACS-Ereignisse im Umkreis von 1000 km, als Markierungen auf der Karte."
+          "weather": "Wetter-Entität mit Vorhersage, dazu Tageshöchstwert, Niederschlag, Schnee, Sonnenauf- und -untergang und Ortszeit.",
+          "air_quality": "Europäischer Luftqualitätsindex und Pollenbelastung, für Allergien und Ausflüge.",
+          "marine": "Nur in Küstennähe: Wassertemperatur, Wellenhöhe und Gezeiten. Die Gezeiten stammen aus einem Meeresmodell und sind nicht für die Navigation geeignet.",
+          "holidays": "Feiertage am Reiseziel als Kalender, der nächste Feiertag und ob heute einer ist.",
+          "currency": "Was eine Einheit deiner Heimatwährung in der Landeswährung wert ist.",
+          "travel_advice": "Offizielle Einstufung für das Land mit Zusammenfassung und Link zur Quelle, dazu eine Ja/Nein-Reisewarnung.",
+          "earthquakes": "Erdbeben ab Stärke 2,5 im Umkreis von 500 km aus den letzten 7 Tagen, auch auf der Karte.",
+          "natural_events": "Aktuelle GDACS-Ereignisse im Umkreis von 1000 km, als Markierungen auf der Karte.",
+          "aurora": "Chance, Polarlichter zu sehen, jetzt und heute Nacht.",
+          "country_info": "Notrufnummer, Steckertyp mit Netzspannung und ob das Leitungswasser trinkbar ist.",
+          "travel_advice_source": "Wer die Hinweise herausgibt. Bestimmt auch die Sprache der Texte."
         }
       }
     },
@@ -61,9 +70,20 @@
           "travel_advice_source": "Quelle für Sicherheitshinweise"
         },
         "data_description": {
-          "marine": "Die Gezeiten stammen aus einem Meeresmodell: gut genug für die Strandplanung, nicht für die Navigation geeignet.",
-          "natural_events": "Aktuelle GDACS-Ereignisse im Umkreis von 1000 km, als Markierungen auf der Karte."
-        }
+          "home_currency": "ISO-4217-Code, von dem aus der Wechselkurs berechnet wird, z. B. EUR.",
+          "weather": "Wetter-Entität mit Vorhersage, dazu Tageshöchstwert, Niederschlag, Schnee, Sonnenauf- und -untergang und Ortszeit.",
+          "air_quality": "Europäischer Luftqualitätsindex und Pollenbelastung, für Allergien und Ausflüge.",
+          "marine": "Nur in Küstennähe: Wassertemperatur, Wellenhöhe und Gezeiten. Die Gezeiten stammen aus einem Meeresmodell und sind nicht für die Navigation geeignet.",
+          "holidays": "Feiertage am Reiseziel als Kalender, der nächste Feiertag und ob heute einer ist.",
+          "currency": "Was eine Einheit deiner Heimatwährung in der Landeswährung wert ist.",
+          "travel_advice": "Offizielle Einstufung für das Land mit Zusammenfassung und Link zur Quelle, dazu eine Ja/Nein-Reisewarnung.",
+          "earthquakes": "Erdbeben ab Stärke 2,5 im Umkreis von 500 km aus den letzten 7 Tagen, auch auf der Karte.",
+          "natural_events": "Aktuelle GDACS-Ereignisse im Umkreis von 1000 km, als Markierungen auf der Karte.",
+          "aurora": "Chance, Polarlichter zu sehen, jetzt und heute Nacht.",
+          "country_info": "Notrufnummer, Steckertyp mit Netzspannung und ob das Leitungswasser trinkbar ist.",
+          "travel_advice_source": "Wer die Hinweise herausgibt. Bestimmt auch die Sprache der Texte."
+        },
+        "description": "Schalte aus, was du nicht brauchst. Deaktivierte Module werden nie abgefragt. Detailsensoren (z. B. PM2,5 oder nächste Flut) sind zunächst deaktiviert und lassen sich auf der Geräteseite aktivieren."
       }
     },
     "error": {
@@ -247,7 +267,9 @@
         "name": "Land gewechselt",
         "state_attributes": {
           "event_type": {
-            "state": { "country_changed": "Land gewechselt" }
+            "state": {
+              "country_changed": "Land gewechselt"
+            }
           }
         }
       },

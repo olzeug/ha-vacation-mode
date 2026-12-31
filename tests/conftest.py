@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 import re
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 from aioresponses import aioresponses
 from freezegun.api import FrozenDateTimeFactory
@@ -161,3 +161,14 @@ async def setup_integration(
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     return config_entry
+
+
+@pytest.fixture
+def entity_registry_enabled_by_default() -> Generator[None]:
+    """Also create the entities that start out disabled."""
+    with patch(
+        "homeassistant.helpers.entity.Entity.entity_registry_enabled_default",
+        new_callable=PropertyMock,
+        return_value=True,
+    ):
+        yield

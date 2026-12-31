@@ -153,6 +153,7 @@ def _tide_attributes(data: VacationModeData) -> Mapping[str, Any] | None:
         return None
     now = dt_util.utcnow()
     return {
+        "sea_level": tide.level_at(info, now),
         "tidal_range": tide.tidal_range(info, now),
         "upcoming": [
             {
@@ -299,6 +300,8 @@ def _aurora_attributes(data: VacationModeData) -> Mapping[str, Any] | None:
     aurora = data.aurora
     return {
         "chance": aurora.chance,
+        "kp_index": aurora.activity.kp_index,
+        "probability": aurora.probability,
         "activity": aurora.activity_level,
         "limited_by": aurora.limited_by,
         "min_latitude": aurora.min_latitude,
@@ -355,6 +358,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
                 "location": data.place.display_name,
                 "latitude": data.latitude,
                 "longitude": data.longitude,
+                "elevation": data.weather.elevation if data.weather else None,
             }
             if data.place
             else None
@@ -401,6 +405,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
     ),
     VacationModeSensorDescription(
         key="elevation",
+        entity_registry_enabled_default=False,
         translation_key="elevation",
         module=MODULE_WEATHER,
         device_class=SensorDeviceClass.DISTANCE,
@@ -447,10 +452,14 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda data: _air(data, "european_aqi"),
         available_fn=lambda data: data.air_quality is not None,
-        attributes_fn=lambda data: {"us_aqi": _air(data, "us_aqi")},
+        attributes_fn=lambda data: {
+            key: _air(data, key)
+            for key in ("us_aqi", "pm2_5", "pm10", "ozone", "nitrogen_dioxide")
+        },
     ),
     VacationModeSensorDescription(
         key="pm2_5",
+        entity_registry_enabled_default=False,
         module=MODULE_AIR_QUALITY,
         device_class=SensorDeviceClass.PM25,
         native_unit_of_measurement=MICROGRAMS_PER_CUBIC_METER,
@@ -461,6 +470,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
     ),
     VacationModeSensorDescription(
         key="pm10",
+        entity_registry_enabled_default=False,
         module=MODULE_AIR_QUALITY,
         device_class=SensorDeviceClass.PM10,
         native_unit_of_measurement=MICROGRAMS_PER_CUBIC_METER,
@@ -548,6 +558,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
     ),
     VacationModeSensorDescription(
         key="sea_level",
+        entity_registry_enabled_default=False,
         translation_key="sea_level",
         module=MODULE_MARINE,
         device_class=SensorDeviceClass.DISTANCE,
@@ -560,6 +571,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
     ),
     VacationModeSensorDescription(
         key="next_high_tide",
+        entity_registry_enabled_default=False,
         translation_key="next_high_tide",
         module=MODULE_MARINE,
         device_class=SensorDeviceClass.TIMESTAMP,
@@ -570,6 +582,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
     ),
     VacationModeSensorDescription(
         key="next_low_tide",
+        entity_registry_enabled_default=False,
         translation_key="next_low_tide",
         module=MODULE_MARINE,
         device_class=SensorDeviceClass.TIMESTAMP,
@@ -593,6 +606,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
     ),
     VacationModeSensorDescription(
         key="next_holiday_date",
+        entity_registry_enabled_default=False,
         translation_key="next_holiday_date",
         module=MODULE_HOLIDAYS,
         device_class=SensorDeviceClass.DATE,
@@ -662,6 +676,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
     # -- aurora -----------------------------------------------------------
     VacationModeSensorDescription(
         key="aurora_kp",
+        entity_registry_enabled_default=False,
         translation_key="aurora_kp",
         module=MODULE_AURORA,
         state_class=SensorStateClass.MEASUREMENT,
@@ -694,6 +709,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
     ),
     VacationModeSensorDescription(
         key="aurora_probability",
+        entity_registry_enabled_default=False,
         translation_key="aurora_probability",
         module=MODULE_AURORA,
         native_unit_of_measurement=PERCENTAGE,

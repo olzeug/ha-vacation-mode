@@ -155,7 +155,7 @@ async def test_marine_sensors(hass: HomeAssistant) -> None:
     assert waves.attributes["swell_wave_direction"] == 240
 
 
-@pytest.mark.usefixtures("setup_integration")
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "setup_integration")
 async def test_snow_and_elevation_sensors(hass: HomeAssistant) -> None:
     """Snow depth and elevation come straight from Open-Meteo."""
     snow = hass.states.get(f"sensor.{PREFIX}_snow_depth")
@@ -206,7 +206,7 @@ async def test_trip_duration_resets_at_home(
     assert duration.attributes["trip_start"] is None
 
 
-@pytest.mark.usefixtures("setup_integration")
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "setup_integration")
 async def test_aurora_sensors(hass: HomeAssistant) -> None:
     """Aurora Kp index and visibility estimate from NOAA SWPC."""
     kp = hass.states.get(f"sensor.{PREFIX}_aurora_kp_index")
@@ -291,3 +291,15 @@ async def test_holiday_days_until_uses_destination_date(
     holiday = hass.states.get(f"sensor.{PREFIX}_next_public_holiday")
     assert holiday.attributes["date"] == "2026-08-12"
     assert holiday.attributes["days_until"] == 0
+
+
+@pytest.mark.usefixtures("setup_integration")
+async def test_detail_sensors_start_disabled(hass: HomeAssistant) -> None:
+    """Niche values create no state, a related entity still carries them."""
+    for key in ("pm2_5", "pm10", "elevation", "next_holiday_date", "aurora_kp"):
+        assert hass.states.get(f"sensor.{PREFIX}_{key}") is None
+
+    air = hass.states.get(f"sensor.{PREFIX}_air_quality_index")
+    assert {"pm2_5", "pm10", "ozone", "nitrogen_dioxide"} <= set(air.attributes)
+    assert "elevation" in hass.states.get(f"sensor.{PREFIX}_country").attributes
+    assert "kp_index" in hass.states.get(f"sensor.{PREFIX}_aurora_chance").attributes
