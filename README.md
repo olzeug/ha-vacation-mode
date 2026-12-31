@@ -120,7 +120,7 @@ example `sensor.vacation_mode_traveller_maximum_temperature_today`.
 | `sensor.*_country`, `_distance_from_home`, `_trip_duration` | always on |
 | `weather.*` (current, hourly and daily forecast) | Weather |
 | `sensor.*_maximum_temperature_today`, `_precipitation`, `_snow_depth`, `_elevation`¹ | Weather |
-| `sensor.*_sunrise`, `_sunset`, `_local_time`, `_time_difference` | Weather |
+| `sensor.*_sunrise`, `_sunset`, `_local_time`, `_time_difference`¹ | Weather |
 | `sensor.*_air_quality_index`, `_pollen`, `_pm2_5`¹, `_pm10`¹, `_ozone`¹, `_nitrogen_dioxide`¹ | Air quality |
 | `sensor.*_water_temperature`, `_wave_height`, `_tide`, `_sea_level`¹, `_next_high_tide`¹, `_next_low_tide`¹ | Sea |
 | `calendar.*_public_holidays` | Holidays |
@@ -131,7 +131,8 @@ example `sensor.vacation_mode_traveller_maximum_temperature_today`.
 | `sensor.*_earthquakes_7_days` | Earthquakes |
 | `geo_location.*` (one map marker per event) | Earthquakes, natural events |
 | `sensor.*_aurora_chance`, `_aurora_tonight`, `_aurora_kp_index`¹, `_aurora_probability`¹ | Aurora |
-| `sensor.*_emergency_number`, `_calling_code`, `_capital`, `_languages`, `_plug_type`, `binary_sensor.*_tap_water` | Country facts |
+| `sensor.*_emergency_number`, `_plug_type`¹, `binary_sensor.*_tap_water` | Country facts |
+| Attributes of `sensor.*_country`: `calling_code`, `capital`, `languages`, `plugs`, `voltage`, `frequency` | Country facts |
 | `event.*_country_changed` | always on |
 | `event.*_new_warning` | Travel advisory, earthquakes or natural events |
 

@@ -238,6 +238,32 @@ def _next_holiday_attributes(data: VacationModeData) -> Mapping[str, Any] | None
     }
 
 
+def _country_attributes(data: VacationModeData) -> Mapping[str, Any] | None:
+    """Where the traveller is, plus the facts that only change at a border."""
+    if data.place is None:
+        return None
+    attrs: dict[str, Any] = {
+        "country_code": data.place.country_code,
+        "city": data.place.city,
+        "region": data.place.state,
+        "location": data.place.display_name,
+        "latitude": data.latitude,
+        "longitude": data.longitude,
+        "elevation": data.weather.elevation if data.weather else None,
+    }
+    # Only filled while the country facts module is enabled.
+    if (country := data.country) is not None:
+        attrs.update(
+            calling_code=country.calling_code,
+            capital=country.capital,
+            languages=list(country.languages),
+            plugs=list(country.plugs),
+            voltage=country.voltage,
+            frequency=country.frequency,
+        )
+    return attrs
+
+
 def _advisory_attributes(data: VacationModeData) -> Mapping[str, Any] | None:
     """Details of the travel advisory, flagging stale cached data on errors."""
     if data.advisory is None:
@@ -350,19 +376,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
         translation_key="country",
         value_fn=lambda data: data.place.country if data.place else None,
         available_fn=lambda data: data.place is not None,
-        attributes_fn=lambda data: (
-            {
-                "country_code": data.place.country_code,
-                "city": data.place.city,
-                "region": data.place.state,
-                "location": data.place.display_name,
-                "latitude": data.latitude,
-                "longitude": data.longitude,
-                "elevation": data.weather.elevation if data.weather else None,
-            }
-            if data.place
-            else None
-        ),
+        attributes_fn=_country_attributes,
     ),
     # -- weather ----------------------------------------------------------
     # temperature, apparent_temperature, humidity, pressure, wind_speed and
@@ -435,6 +449,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
     ),
     VacationModeSensorDescription(
         key="time_difference",
+        entity_registry_enabled_default=False,
         translation_key="time_difference",
         module=MODULE_WEATHER,
         native_unit_of_measurement=UnitOfTime.HOURS,
@@ -735,6 +750,7 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
     ),
     VacationModeSensorDescription(
         key="plug_type",
+        entity_registry_enabled_default=False,
         translation_key="plug_type",
         module=MODULE_COUNTRY_INFO,
         value_fn=lambda data: (
@@ -751,32 +767,6 @@ SENSORS: tuple[VacationModeSensorDescription, ...] = (
             }
             if data.country
             else None
-        ),
-    ),
-    VacationModeSensorDescription(
-        key="calling_code",
-        translation_key="calling_code",
-        module=MODULE_COUNTRY_INFO,
-        value_fn=lambda data: data.country.calling_code if data.country else None,
-        available_fn=lambda data: data.country is not None,
-    ),
-    VacationModeSensorDescription(
-        key="capital",
-        translation_key="capital",
-        module=MODULE_COUNTRY_INFO,
-        value_fn=lambda data: data.country.capital if data.country else None,
-        available_fn=lambda data: data.country is not None,
-    ),
-    VacationModeSensorDescription(
-        key="languages",
-        translation_key="languages",
-        module=MODULE_COUNTRY_INFO,
-        value_fn=lambda data: (
-            ", ".join(data.country.languages) or None if data.country else None
-        ),
-        available_fn=lambda data: data.country is not None,
-        attributes_fn=lambda data: (
-            {"languages": data.country.languages} if data.country else None
         ),
     ),
 )
@@ -909,6 +899,7 @@ class VacationModeLocalTimeSensor(VacationModeEntity, SensorEntity):
             "location": location_label(data),
             "timezone": data.weather.timezone if data.weather else None,
             "utc_offset": now.strftime("%z"),
+            "time_difference": _time_difference(data),
             "date": now.date().isoformat(),
             "datetime": now.isoformat(),
         }

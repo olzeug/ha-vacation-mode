@@ -252,10 +252,7 @@
       },
       "aurora_probability": { "name": "Polarlicht-Wahrscheinlichkeit" },
       "emergency_number": { "name": "Notrufnummer" },
-      "plug_type": { "name": "Steckertyp" },
-      "calling_code": { "name": "Vorwahl" },
-      "capital": { "name": "Hauptstadt" },
-      "languages": { "name": "Sprachen" }
+      "plug_type": { "name": "Steckertyp" }
     },
     "binary_sensor": {
       "holiday_today": { "name": "Heute Feiertag" },

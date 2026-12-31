@@ -35,9 +35,9 @@ async def test_weather_sensors(hass: HomeAssistant) -> None:
     sunrise = hass.states.get(f"sensor.{PREFIX}_sunrise")
     assert sunrise.state == "2026-07-30T23:14:00+00:00"
 
-    difference = hass.states.get(f"sensor.{PREFIX}_time_difference")
-    assert difference.attributes["timezone"] == "Asia/Bangkok"
-    assert difference.attributes["utc_offset_seconds"] == 25200
+    local_time = hass.states.get(f"sensor.{PREFIX}_local_time")
+    assert local_time.attributes["timezone"] == "Asia/Bangkok"
+    assert "time_difference" in local_time.attributes
 
 
 @pytest.mark.usefixtures("setup_integration")
@@ -116,9 +116,10 @@ async def test_context_sensors(hass: HomeAssistant) -> None:
     assert emergency.state == "191"
     assert emergency.attributes["ambulance"] == "1669"
 
-    assert hass.states.get(f"sensor.{PREFIX}_calling_code").state == "+66"
-    assert hass.states.get(f"sensor.{PREFIX}_capital").state == "Bangkok"
-    assert hass.states.get(f"sensor.{PREFIX}_languages").state == "Thai"
+    assert country.attributes["calling_code"] == "+66"
+    assert country.attributes["capital"] == "Bangkok"
+    assert country.attributes["languages"] == ["Thai"]
+    assert country.attributes["plugs"] == ["A", "B", "C", "O"]
 
     assert hass.states.get(f"sensor.{PREFIX}_plug_type").state == "A, B, C, O"
 

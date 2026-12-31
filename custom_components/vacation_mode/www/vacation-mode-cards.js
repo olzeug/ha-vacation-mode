@@ -437,7 +437,6 @@
     "elevation",
     "sunrise",
     "sunset",
-    "time_difference",
     "local_time",
     "air_quality_index",
     "pm2_5",
@@ -457,10 +456,6 @@
     "aurora_chance",
     "aurora_tonight",
     "emergency_number",
-    "calling_code",
-    "capital",
-    "languages",
-    "plug_type",
     "tap_water",
   ];
 
@@ -476,7 +471,6 @@
     elevation: { domain: "sensor", re: /(elevation|hohe_uber_dem_meeresspiegel|h_he_uber)/i },
     sunrise: { domain: "sensor", re: /(sunrise|sonnenaufgang)/i },
     sunset: { domain: "sensor", re: /(sunset|sonnenuntergang)/i },
-    time_difference: { domain: "sensor", re: /(time_difference|zeitverschiebung)/i },
     local_time: { domain: "sensor", re: /(local_time|ortszeit)/i },
     air_quality_index: { domain: "sensor", re: /(air_quality_index|luftqualitatsindex|luftqualit_tsindex)/i },
     pm2_5: { domain: "sensor", re: /pm2_5/i },
@@ -496,10 +490,6 @@
     aurora_chance: { domain: "sensor", re: /(aurora_chance|polarlicht_chance)/i },
     aurora_tonight: { domain: "sensor", re: /(aurora_tonight|polarlicht_heute_nacht)/i },
     emergency_number: { domain: "sensor", re: /(emergency_number|notrufnummer)/i },
-    calling_code: { domain: "sensor", re: /(calling_code|vorwahl)/i },
-    capital: { domain: "sensor", re: /(?:_|^)(capital|hauptstadt)$/i },
-    languages: { domain: "sensor", re: /(?:_|^)(languages|sprachen)$/i },
-    plug_type: { domain: "sensor", re: /(plug_type|steckertyp)/i },
     tap_water: { domain: "binary_sensor", re: /(tap_water|leitungswasser)/i },
   };
 
@@ -1930,12 +1920,11 @@
       case "local_time": {
         const obj = entities.local_time ? hass.states[entities.local_time] : null;
         if (!isAvailable(obj)) return null;
-        const diffObj = entities.time_difference ? hass.states[entities.time_difference] : null;
-        const diff = numVal(diffObj);
+        const a = obj.attributes || {};
+        const diff = Number(a.time_difference ?? 0);
         const diffText = diff !== null && diff !== 0
           ? `${diff >= 0 ? "+" : ""}${formatNumber(diff, lang, diff % 1 === 0 ? 0 : 1)} h`
           : "";
-        const a = obj.attributes || {};
         return {
           id, entityId: entities.local_time, icon: "mdi:clock-outline", color: "var(--vm-accent)",
           label: strings.local_time, value: obj.state,
@@ -1987,23 +1976,23 @@
       case "calling_code":
       case "capital":
       case "languages": {
-        const obj = entities[id] ? hass.states[entities[id]] : null;
-        if (!isAvailable(obj)) return null;
+        const raw = entities.country ? hass.states[entities.country]?.attributes?.[id] : null;
+        const value = Array.isArray(raw) ? raw.join(", ") : raw;
+        if (!value) return null;
         const icons = { calling_code: "mdi:phone", capital: "mdi:city", languages: "mdi:translate" };
         return {
-          id, entityId: entities[id], icon: icons[id], color: "var(--vm-accent)",
-          label: strings[id], value: obj.state, desc: "",
+          id, entityId: entities.country, icon: icons[id], color: "var(--vm-accent)",
+          label: strings[id], value, desc: "",
           relevant: true, severity: 0,
         };
       }
       case "plug_type": {
-        const obj = entities.plug_type ? hass.states[entities.plug_type] : null;
-        if (!isAvailable(obj)) return null;
-        const a = obj.attributes || {};
+        const a = (entities.country && hass.states[entities.country]?.attributes) || {};
+        if (!a.plugs?.length) return null;
         const elec = [a.voltage ? `${a.voltage} V` : "", a.frequency ? `${a.frequency} Hz` : ""].filter(Boolean).join(" · ");
         return {
-          id, entityId: entities.plug_type, icon: "mdi:power-plug-outline", color: "var(--vm-accent)",
-          label: strings.plug_type, value: obj.state, desc: elec,
+          id, entityId: entities.country, icon: "mdi:power-plug-outline", color: "var(--vm-accent)",
+          label: strings.plug_type, value: a.plugs.join(", "), desc: elec,
           relevant: true, severity: 0,
         };
       }

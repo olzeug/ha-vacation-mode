@@ -252,10 +252,7 @@
       },
       "aurora_probability": { "name": "Aurora probability" },
       "emergency_number": { "name": "Emergency number" },
-      "plug_type": { "name": "Plug type" },
-      "calling_code": { "name": "Calling code" },
-      "capital": { "name": "Capital" },
-      "languages": { "name": "Languages" }
+      "plug_type": { "name": "Plug type" }
     },
     "binary_sensor": {
       "holiday_today": { "name": "Public holiday today" },
